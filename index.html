@@ -71,7 +71,11 @@ for(let gx=-3;gx<=3;gx++)for(let gz=-3;gz<=3;gz++){
 }
 for(let i=-3;i<=3;i++){scene.add(box(.001,.001,.001,0x000000,0,-5,0))} // spacer
 const roadM=0x8d99a6;
-for(let i=-3;i<3;i++){scene.add(box(PLOT,.06,1.6,roadM,i*PLOT+PLOT/2,.16,0));scene.add(box(1.6,.06,PLOT,roadM,0,.16,i*PLOT+PLOT/2))}
+// circular plaza around town hall + ring path in front of the workers' houses
+const plaza=new THREE.Mesh(new THREE.CircleGeometry(5.6,40),M(0xe8dcc3));
+plaza.rotation.x=-Math.PI/2;plaza.position.y=.17;plaza.receiveShadow=true;scene.add(plaza);
+const ringPath=new THREE.Mesh(new THREE.RingGeometry(10.1,11.7,56),M(roadM));
+ringPath.rotation.x=-Math.PI/2;ringPath.position.y=.17;ringPath.receiveShadow=true;scene.add(ringPath);
 // decorative trees on empty edges
 [[-19,-13],[19,-16],[-16,17],[18,14],[-21,3],[21,-4]].forEach(([x,z])=>scene.add(tree(x,z,1.3)));
 
@@ -132,7 +136,7 @@ async function buildCity(){
 buildCity();
 
 
-// ---- Workers' neighborhood: one house + citizen per agent ----
+// ---- Workers' houses in a ring around town hall: one house + citizen per agent ----
 const HOUSE_URL='https://polyfork.dev/cdn/small-detached-house-36b4fa.glb';
 function labelSprite(text,color){
   const c=document.createElement('canvas');c.width=512;c.height=128;
@@ -159,8 +163,10 @@ async function buildAgents(){
   try{const gltf=await new GLTFLoader().loadAsync(HOUSE_URL);houseProto=gltf.scene;
     console.log('Polyfork worker house loaded');
   }catch(e){console.warn('Polyfork house failed, primitive fallback',e)}
+  const RING_R=13.8; // workers' houses in a circle around town hall
   data.agents.forEach((a,i)=>{
-    const hx=a.house.x*PLOT, hz=a.house.z*PLOT;
+    const ang=-Math.PI/2+0.45+i*(Math.PI*2/data.agents.length);
+    const hx=Math.cos(ang)*RING_R, hz=Math.sin(ang)*RING_R;
     let house;
     if(houseProto){
       house=houseProto.clone(true);
@@ -174,12 +180,15 @@ async function buildAgents(){
     const holder=new THREE.Group();holder.add(house);
     const dot=a.status==='working'?'#f2c14e':a.status==='failed'?'#d94f3d':'#5da85f';
     const label=labelSprite(a.name,dot);label.position.y=5.1;holder.add(label);
-    holder.position.set(hx,.14,hz);holder.userData.agent=a;
+    holder.position.set(hx,.14,hz);
+    holder.rotation.y=Math.atan2(-hx,-hz); // face town hall
+    holder.userData.agent=a;
     scene.add(holder);pickables.push(holder);
     // citizen walks house <-> town hall (idle), stands at town hall (working), at home (failed)
     const fig=citizen(new THREE.Color(a.color).getHex());
     fig.userData.agent=a;scene.add(fig);pickables.push(fig);
-    const home=new THREE.Vector3(hx,0.14,hz-3.4), work=new THREE.Vector3((i-3)*1.1,0.14,3.6);
+    const home=new THREE.Vector3(Math.cos(ang)*(RING_R-3.4),0.14,Math.sin(ang)*(RING_R-3.4));
+    const work=new THREE.Vector3(Math.cos(ang)*4.4,0.14,Math.sin(ang)*4.4);
     animated.push(t=>{
       if(a.status==='working'){fig.position.copy(work);fig.position.y=.14+Math.abs(Math.sin(t*2+i))*.05;return}
       if(a.status==='failed'){fig.position.copy(home);return}
