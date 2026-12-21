@@ -139,6 +139,7 @@ Rules:
 - Hebrew RTL UI, iPhone portrait first, works in landscape too, touch-first.
 - Very low-poly pastel aesthetic if 3D; clean minimal design, no generic dark AI-slop.
 - First visible button must be harmless. No external API keys. No build step.
+- For live data, read FREE_APIS.md in repo root and use a keyless API from it (e.g. Open-Meteo for weather). Never invent data presented as real.
 - If 3D models are needed, use the polyfork MCP tools (free models only, load from CDN URL,
   credit line "3D models: Polyfork (polyfork.dev)"); graceful fallback if CDN fails.
 - ANTI-LOOP: write code first, verify once, finish. Max 2 self-QA runs. Never write probe scripts.
