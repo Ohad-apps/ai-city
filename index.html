@@ -25,6 +25,8 @@
   .agents span.bad{background:#fde8e0}
   #credit{position:fixed;bottom:6px;left:10px;font-size:11px;color:#23404f99;z-index:4}
   #credit a{color:#23404f99}
+  #liveBar{position:fixed;top:64px;right:50%;transform:translateX(50%);background:#fff3cd;border:2px solid #f2c14e;color:#23404f;border-radius:14px;padding:8px 16px;font-size:15px;font-weight:700;z-index:6;display:none;box-shadow:0 4px 16px #23404f33;white-space:nowrap}
+  #liveBar a{color:#c25e2e}
   #hint{position:fixed;bottom:16px;right:0;left:0;text-align:center;color:#23404faa;font-size:14px;pointer-events:none;z-index:4}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
@@ -33,6 +35,7 @@
 <div id="scene"></div>
 <header><h1>🏛️ עיר הסוכנים</h1><button id="newsBtn">📰 עיתון העיר</button></header>
 <div id="credit">מודלי תלת־ממד: <a href="https://polyfork.dev" target="_blank" rel="noopener">Polyfork</a></div>
+<div id="liveBar"></div>
 <div id="hint">גררו לסיבוב · צבטו לזום · לחצו על בניין או על בית של עובד</div>
 <div id="card"><button class="close" onclick="card.style.display='none'">✕</button><h2 id="cTitle"></h2><p id="cBody"></p><a id="cLink" href="#" style="display:none">פתחו את האפליקציה</a></div>
 <div id="news"><h2>📰 עיתון העיר</h2><div id="newsList"></div></div>
@@ -140,15 +143,46 @@ buildCity();
 const HOUSE_URL='https://polyfork.dev/cdn/small-detached-house-36b4fa.glb';
 function labelSprite(text,color){
   const c=document.createElement('canvas');c.width=512;c.height=128;
-  const x=c.getContext('2d');
-  x.fillStyle='rgba(255,253,246,.92)';
-  x.beginPath();x.roundRect(56,18,400,92,26);x.fill();
-  x.fillStyle=color;x.beginPath();x.arc(416,64,17,0,7);x.fill();
-  x.fillStyle='#23404f';x.font='bold 44px -apple-system,"Segoe UI",sans-serif';
-  x.textAlign='center';x.textBaseline='middle';x.fillText(text,238,66);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
-  sp.scale.set(3.6,.9,1);return sp;
+  const tex=new THREE.CanvasTexture(c);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(3.6,.9,1);
+  sp.userData.redraw=dot=>{
+    const x=c.getContext('2d');x.clearRect(0,0,512,128);
+    x.fillStyle='rgba(255,253,246,.92)';
+    x.beginPath();x.roundRect(56,18,400,92,26);x.fill();
+    x.fillStyle=dot;x.beginPath();x.arc(416,64,17,0,7);x.fill();
+    x.fillStyle='#23404f';x.font='bold 44px -apple-system,"Segoe UI",sans-serif';
+    x.textAlign='center';x.textBaseline='middle';x.fillText(text,238,66);
+    tex.needsUpdate=true;
+  };
+  sp.userData.redraw(color);
+  return sp;
 }
+// ---- live status: GitHub Actions run in progress => all agents working ----
+window.__liveRun=null;
+const agentViews=[];
+const DOT={working:'#f2c14e',failed:'#d94f3d',idle:'#5da85f'};
+function effStatus(a){return window.__liveRun?'working':(a.status||'idle')}
+function refreshAgentViews(){
+  for(const v of agentViews)v.label.userData.redraw(DOT[effStatus(v.a)]||DOT.idle);
+}
+window.__setLiveRun=run=>{
+  const was=!!window.__liveRun;
+  window.__liveRun=run;
+  refreshAgentViews();
+  if(was&&!run)window.__refreshAgents&&window.__refreshAgents();
+};
+window.__refreshAgents=async()=>{
+  try{
+    const data=await (await fetch('agents.json?t='+Date.now())).json();
+    for(const v of agentViews){
+      const fresh=data.agents.find(x=>x.id===v.a.id);
+      if(fresh)Object.assign(v.a,fresh);
+    }
+    refreshAgentViews();
+  }catch(e){console.warn('agents.json refresh failed',e)}
+};
+setInterval(()=>{if(!document.hidden)window.__refreshAgents()},60000);
 function citizen(color){
   const g=new THREE.Group();
   g.add(cyl(.2,.26,.62,color,0,.55,0,8));
@@ -184,14 +218,15 @@ async function buildAgents(){
     holder.rotation.y=Math.atan2(-hx,-hz); // face town hall
     holder.userData.agent=a;
     scene.add(holder);pickables.push(holder);
+    agentViews.push({a,label});
     // citizen walks house <-> town hall (idle), stands at town hall (working), at home (failed)
     const fig=citizen(new THREE.Color(a.color).getHex());
     fig.userData.agent=a;scene.add(fig);pickables.push(fig);
     const home=new THREE.Vector3(Math.cos(ang)*(RING_R-3.4),0.14,Math.sin(ang)*(RING_R-3.4));
     const work=new THREE.Vector3(Math.cos(ang)*4.4,0.14,Math.sin(ang)*4.4);
     animated.push(t=>{
-      if(a.status==='working'){fig.position.copy(work);fig.position.y=.14+Math.abs(Math.sin(t*2+i))*.05;return}
-      if(a.status==='failed'){fig.position.copy(home);return}
+      if(effStatus(a)==='working'){fig.position.copy(work);fig.position.y=.14+Math.abs(Math.sin(t*2+i))*.05;return}
+      if(effStatus(a)==='failed'){fig.position.copy(home);return}
       const ph=(Math.sin(t*.22+i*1.7)+1)/2; // 0 home .. 1 town hall
       fig.position.lerpVectors(home,work,ph);
       fig.position.y=.14+Math.abs(Math.sin(t*7+i*2))*.07;
@@ -211,7 +246,8 @@ renderer.domElement.addEventListener('pointerup',e=>{
   let o=hit.object; while(o&&!o.userData.building&&!o.userData.agent)o=o.parent; if(!o)return;
   if(o.userData.agent){
     const a=o.userData.agent;
-    const st=a.status==='working'?'🟡 עובד עכשיו':a.status==='failed'?'🔴 נכשל בפעם האחרונה':'🟢 פנוי';
+    const es=effStatus(a);
+    const st=es==='working'?'🟡 עובד עכשיו על החלטה':es==='failed'?'🔴 נכשל בפעם האחרונה':'🟢 פנוי';
     cTitle.textContent=`🏠 ${a.name}`;
     cBody.textContent=`${a.model} · ${st}\n${a.task||''}`+
       (a.last_status?`\nפעילות אחרונה: ${a.last_status==='ok'?'✓':'✗'} ${a.last_reason||''}`:'')+
@@ -245,6 +281,40 @@ document.getElementById('newsBtn').addEventListener('click', async () => {
       `</div>`).join('') || '<p>אין חדשות עדיין.</p>';
   } catch(e) { list.innerHTML = '<p>לא הצלחנו לטעון את העיתון.</p>'; }
 });
+</script>
+<script>
+// Live decision status from GitHub Actions (public API, ETag conditional requests).
+(function(){
+  const bar=document.getElementById('liveBar');
+  const URL_RUNS='https://api.github.com/repos/Ohad-apps/ai-city/actions/workflows/city.yml/runs?per_page=3';
+  let etag=null, run=null, backoffUntil=0;
+  function render(){
+    if(!run){bar.style.display='none';return}
+    const mins=Math.max(0,Math.floor((Date.now()-new Date(run.run_started_at||run.created_at))/60000));
+    bar.innerHTML='🟡 החלטה בביצוע · '+mins+' דק׳ · <a href="'+run.html_url+'" target="_blank" rel="noopener">לוג חי</a>';
+    bar.style.display='block';
+  }
+  async function poll(){
+    if(document.hidden||Date.now()<backoffUntil)return;
+    try{
+      const headers={'Accept':'application/vnd.github+json'};
+      if(etag)headers['If-None-Match']=etag;
+      const r=await fetch(URL_RUNS,{headers});
+      if(r.status===304){render();return}
+      if(r.status===403||r.status===429){backoffUntil=Date.now()+5*60000;console.warn('GitHub API rate limit, backing off');return}
+      if(!r.ok)return;
+      etag=r.headers.get('ETag');
+      const data=await r.json();
+      run=(data.workflow_runs||[]).find(x=>x.status==='in_progress'||x.status==='queued')||null;
+      if(window.__setLiveRun)window.__setLiveRun(run);
+      render();
+    }catch(e){console.warn('live poll failed',e)}
+  }
+  poll();
+  setInterval(poll,30000);
+  setInterval(render,30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+})();
 </script>
 </body>
 </html>
