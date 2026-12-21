@@ -1,0 +1,82 @@
+name: City Decision
+
+on:
+  issues:
+    types: [opened]
+
+concurrency:
+  group: ai-city
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  decision:
+    if: >-
+      github.event.issue.user.login == 'ohadiyy' &&
+      (startsWith(github.event.issue.title, '[city]') ||
+       contains(join(github.event.issue.labels.*.name, ','), 'decision'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install tools
+        run: |
+          pip install playwright pillow
+          playwright install chromium
+          playwright install-deps chromium
+          curl -fsSL https://opencode.ai/install | bash
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+      - name: Run city pipeline
+        id: pipeline
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set +e
+          python3 scripts/city_pipeline.py
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+      - name: Commit city changes
+        if: steps.pipeline.outputs.exit_code == '0'
+        run: |
+          git config user.name "ai-city"
+          git config user.email "ai-city@users.noreply.github.com"
+          git add -A
+          git commit -m "City decision #${{ github.event.issue.number }}" || echo "nothing to commit"
+          git push
+          gh workflow run pages.yml || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Commit report only
+        if: steps.pipeline.outputs.exit_code != '0'
+        run: |
+          git config user.name "ai-city"
+          git config user.email "ai-city@users.noreply.github.com"
+          git add reports/ 2>/dev/null || true
+          git commit -m "Decision report #${{ github.event.issue.number }}" || echo "nothing to commit"
+          git push || true
+      - name: Comment status table on issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f /tmp/comment.md ]; then
+            gh issue comment "${{ github.event.issue.number }}" --body-file /tmp/comment.md
+          else
+            gh issue comment "${{ github.event.issue.number }}" --body "❌ הצינור נפל לפני דיווח. לוג: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
+          if [ "${{ steps.pipeline.outputs.exit_code }}" = "0" ]; then
+            gh issue close "${{ github.event.issue.number }}"
+          fi
