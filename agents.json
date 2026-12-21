@@ -7,8 +7,8 @@
       "model": "Nemotron 3.5 Decision",
       "color": "#f2c14e",
       "house": {
-        "x": -3,
-        "z": 2
+        "x": 1.0,
+        "z": -2.071
       },
       "status": "idle",
       "task": "מחכה להחלטה ראשונה",
@@ -23,8 +23,8 @@
       "model": "GLM-5.3 Flash",
       "color": "#f2784b",
       "house": {
-        "x": -2,
-        "z": 2
+        "x": 2.243,
+        "z": -0.509
       },
       "status": "idle",
       "task": "מחכה להחלטה ראשונה",
@@ -39,8 +39,8 @@
       "model": "GLM-5.3 Flash",
       "color": "#7fb6d9",
       "house": {
-        "x": -1,
-        "z": 2
+        "x": 1.796,
+        "z": 1.436
       },
       "status": "idle",
       "task": "מחכה להחלטה ראשונה",
@@ -55,8 +55,8 @@
       "model": "GLM-5.3 Flash (ראייה)",
       "color": "#b39ddb",
       "house": {
-        "x": 0,
-        "z": 2
+        "x": -0.003,
+        "z": 2.3
       },
       "status": "idle",
       "task": "מחכה להחלטה ראשונה",
@@ -71,8 +71,8 @@
       "model": "FLUX",
       "color": "#f48fb1",
       "house": {
-        "x": 1,
-        "z": 2
+        "x": -1.8,
+        "z": 1.432
       },
       "status": "idle",
       "task": "מחכה להחלטה ראשונה",
@@ -87,8 +87,8 @@
       "model": "Nemotron 3.5 Super",
       "color": "#81c784",
       "house": {
-        "x": 2,
-        "z": 2
+        "x": -2.242,
+        "z": -0.514
       },
       "status": "idle",
       "task": "מחכה להחלטה ראשונה",
@@ -103,8 +103,8 @@
       "model": "Nemotron 3.5 Super",
       "color": "#90a4ae",
       "house": {
-        "x": 3,
-        "z": 2
+        "x": -0.995,
+        "z": -2.073
       },
       "status": "idle",
       "task": "מחכה להחלטה ראשונה",
