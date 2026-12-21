@@ -1,0 +1,116 @@
+{
+  "agents": [
+    {
+      "id": "deputy",
+      "name": "סגן ראש העיר",
+      "role": "סגן ראש העיר",
+      "model": "Nemotron 3.5 Decision",
+      "color": "#f2c14e",
+      "house": {
+        "x": -3,
+        "z": 2
+      },
+      "status": "idle",
+      "task": "מחכה להחלטה ראשונה",
+      "last_status": null,
+      "last_reason": "",
+      "last_active": null
+    },
+    {
+      "id": "engineer",
+      "name": "מהנדס העיר",
+      "role": "מהנדס העיר",
+      "model": "GLM-5.3 Flash",
+      "color": "#f2784b",
+      "house": {
+        "x": -2,
+        "z": 2
+      },
+      "status": "idle",
+      "task": "מחכה להחלטה ראשונה",
+      "last_status": null,
+      "last_reason": "",
+      "last_active": null
+    },
+    {
+      "id": "architect",
+      "name": "אדריכל",
+      "role": "אדריכל",
+      "model": "GLM-5.3 Flash",
+      "color": "#7fb6d9",
+      "house": {
+        "x": -1,
+        "z": 2
+      },
+      "status": "idle",
+      "task": "מחכה להחלטה ראשונה",
+      "last_status": null,
+      "last_reason": "",
+      "last_active": null
+    },
+    {
+      "id": "critic",
+      "name": "מבקר העיר",
+      "role": "מבקר העיר",
+      "model": "GLM-5.3 Flash (ראייה)",
+      "color": "#b39ddb",
+      "house": {
+        "x": 0,
+        "z": 2
+      },
+      "status": "idle",
+      "task": "מחכה להחלטה ראשונה",
+      "last_status": null,
+      "last_reason": "",
+      "last_active": null
+    },
+    {
+      "id": "painter",
+      "name": "צייר העיר",
+      "role": "צייר העיר",
+      "model": "FLUX",
+      "color": "#f48fb1",
+      "house": {
+        "x": 1,
+        "z": 2
+      },
+      "status": "idle",
+      "task": "מחכה להחלטה ראשונה",
+      "last_status": null,
+      "last_reason": "",
+      "last_active": null
+    },
+    {
+      "id": "journalist",
+      "name": "עיתונאי",
+      "role": "עיתונאי",
+      "model": "Nemotron 3.5 Super",
+      "color": "#81c784",
+      "house": {
+        "x": 2,
+        "z": 2
+      },
+      "status": "idle",
+      "task": "מחכה להחלטה ראשונה",
+      "last_status": null,
+      "last_reason": "",
+      "last_active": null
+    },
+    {
+      "id": "clerk",
+      "name": "פקיד העירייה",
+      "role": "פקיד העירייה",
+      "model": "Nemotron 3.5 Super",
+      "color": "#90a4ae",
+      "house": {
+        "x": 3,
+        "z": 2
+      },
+      "status": "idle",
+      "task": "מחכה להחלטה ראשונה",
+      "last_status": null,
+      "last_reason": "",
+      "last_active": null
+    }
+  ]
+}
