@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>עיר הסוכנים</title>
+<style>
+  *{box-sizing:border-box;margin:0;font-family:-apple-system,"Segoe UI",Heebo,sans-serif}
+  body{background:#bfe3f2;overflow:hidden}
+  #scene{position:fixed;inset:0}
+  header{position:fixed;top:0;right:0;left:0;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;pointer-events:none;z-index:5}
+  h1{font-size:26px;color:#23404f;text-shadow:0 1px 0 #ffffff88}
+  #newsBtn{pointer-events:auto;background:#fffdf6;border:2px solid #23404f33;border-radius:14px;padding:8px 14px;font-size:16px;cursor:pointer}
+  #card{position:fixed;bottom:16px;right:16px;left:16px;background:#fffdf6ee;border-radius:18px;padding:16px 18px;box-shadow:0 8px 30px #23404f33;z-index:6;display:none}
+  #card h2{font-size:20px;color:#23404f;margin-bottom:4px}
+  #card p{color:#4a6572;font-size:15px;line-height:1.5}
+  #card a{display:inline-block;margin-top:10px;background:#f2784b;color:#fff;text-decoration:none;padding:10px 22px;border-radius:12px;font-weight:700}
+  #card .close{position:absolute;top:10px;left:14px;background:none;border:none;font-size:20px;cursor:pointer;color:#4a6572}
+  #news{position:fixed;inset:auto 0 0 0;max-height:62vh;overflow:auto;background:#fffdf6;border-radius:22px 22px 0 0;padding:20px;z-index:7;display:none;box-shadow:0 -8px 30px #23404f33}
+  #news h2{color:#23404f;margin-bottom:12px}
+  .item{border-bottom:1px solid #23404f18;padding:10px 0}
+  .item b{color:#23404f}.item p{color:#4a6572;line-height:1.55;margin-top:2px}
+  .agents{margin-top:8px;font-size:13px;color:#4a6572}
+  .agents span{display:inline-block;background:#eef6ea;border-radius:8px;padding:2px 8px;margin:2px 0 2px 4px}
+  .agents span.bad{background:#fde8e0}
+  #hint{position:fixed;bottom:16px;right:0;left:0;text-align:center;color:#23404faa;font-size:14px;pointer-events:none;z-index:4}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="scene"></div>
+<header><h1>🏛️ עיר הסוכנים</h1><button id="newsBtn">📰 עיתון העיר</button></header>
+<div id="hint">גררו לסיבוב · צבטו לזום · לחצו על בניין</div>
+<div id="card"><button class="close" onclick="card.style.display='none'">✕</button><h2 id="cTitle"></h2><p id="cBody"></p><a id="cLink" href="#" style="display:none">פתחו את האפליקציה</a></div>
+<div id="news"><h2>📰 עיתון העיר</h2><div id="newsList"></div></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xbfe3f2);
+scene.fog=new THREE.Fog(0xbfe3f2,60,140);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,300);
+camera.position.set(18,20,24);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.getElementById('scene').appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.maxPolarAngle=Math.PI/2.15; controls.minDistance=8; controls.maxDistance=70;
+scene.add(new THREE.HemisphereLight(0xffffff,0x9fc98f,1.15));
+const sun=new THREE.DirectionalLight(0xfff2d8,2.2); sun.position.set(25,35,15);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;
+scene.add(sun);
+
+const M=c=>new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:.9});
+function box(w,h,d,c,x=0,y=0,z=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;return m}
+function cone(r,h,c,x=0,y=0,z=0,seg=6){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg),M(c));m.position.set(x,y,z);m.castShadow=true;return m}
+function cyl(r1,r2,h,c,x=0,y=0,z=0,seg=8){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;return m}
+function tree(x,z,s=1){const g=new THREE.Group();g.add(cyl(.12,.16,.7,0x8a6642,0,.35,0));g.add(cone(.75,1.7,0x5da85f,0,1.5,0));g.position.set(x,0,z);g.scale.setScalar(s);return g}
+
+// ground island + plots + roads
+const island=cyl(30,24,3,0x9ed08a,0,-1.6,0,8); island.receiveShadow=true; scene.add(island);
+const PLOT=6;
+for(let gx=-3;gx<=3;gx++)for(let gz=-3;gz<=3;gz++){
+  const p=box(PLOT-.7,.18,PLOT-.7,(gx+gz)%2?0xb7dd9e:0xaed69a,gx*PLOT,.05,gz*PLOT); p.receiveShadow=true; scene.add(p);
+}
+for(let i=-3;i<=3;i++){scene.add(box(.001,.001,.001,0x000000,0,-5,0))} // spacer
+const roadM=0x8d99a6;
+for(let i=-3;i<3;i++){scene.add(box(PLOT,.06,1.6,roadM,i*PLOT+PLOT/2,.16,0));scene.add(box(1.6,.06,PLOT,roadM,0,.16,i*PLOT+PLOT/2))}
+// decorative trees on empty edges
+[[-19,-13],[19,-16],[-16,17],[18,14],[-21,3],[21,-4]].forEach(([x,z])=>scene.add(tree(x,z,1.3)));
+
+const TEMPLATES={
+  townhall(c){const g=new THREE.Group();g.add(box(4.4,2.6,3.6,c,0,1.3,0));g.add(cone(3.4,1.8,0xd96f4e,0,3.5,0,4));g.children[1].rotation.y=Math.PI/4;
+    g.add(cyl(.5,.6,2.2,0xfff6e0,0,4.6,0));g.add(cone(.85,1.1,0x4a7fa5,0,6.2,0));
+    const pole=cyl(.04,.04,1.6,0x666666,0,7.4,0);g.add(pole);
+    const flag=box(.95,.55,.05,0xf2784b,.5,7.85,0);g.add(flag);g.userData.flag=flag;
+    [-1.4,0,1.4].forEach(x=>g.add(box(.6,.9,.08,0x7fb6d9,x,1.5,1.84)));g.add(box(.9,1.5,.1,0x8a6642,0,.75,1.84));return g},
+  park(){const g=new THREE.Group();g.add(cyl(1.5,1.6,.35,0xd9e6ee,0,.2,0,10));g.add(cyl(1.25,1.25,.1,0x7fc4e8,0,.4,0,10));
+    g.add(cyl(.12,.2,1,0xb9c9d4,0,.8,0));g.add(cone(.5,.7,0x9fd8f2,0,1.6,0,8));
+    [[-1.9,-1.6],[1.9,-1.7],[-1.8,1.8],[2,1.7],[0,-2.2]].forEach(([x,z])=>g.add(tree(x,z)));return g},
+  house(c){const g=new THREE.Group();g.add(box(3,2.2,3,c,0,1.1,0));const r=cone(2.6,1.6,0xc95f43,0,3,0,4);r.rotation.y=Math.PI/4;g.add(r);
+    g.add(box(.8,1.3,.08,0x8a6642,0,.65,1.54));[-.9,.9].forEach(x=>g.add(box(.6,.6,.08,0xffe9a8,x,1.4,1.54)));g.add(tree(2.2,1.4,.9));return g},
+  tower(c){const g=new THREE.Group();g.add(box(2.6,6.5,2.6,c,0,3.25,0));g.add(box(3,.5,3,0x4a7fa5,0,6.7,0));
+    for(let i=0;i<4;i++)for(let j=-1;j<=1;j++)g.add(box(.5,.7,.08,0xbfe3f2,j*.8,1.2+i*1.5,1.34));return g},
+  shop(c){const g=new THREE.Group();g.add(box(3.8,2.2,3,c,0,1.1,0));g.add(box(4.2,.25,1.6,0xf2784b,0,2.35,1.9));
+    g.add(box(2.6,1.3,.08,0x9fd8f2,0,1,1.54));g.add(box(1.6,.7,.1,0xfff6e0,0,2.75,1.2));return g},
+  station(c){const g=new THREE.Group();g.add(box(4.4,2,2.6,c,0,1,0));const r=cone(3,1.3,0x5b7d99,0,2.65,0,4);r.rotation.y=Math.PI/4;r.scale.z=.7;g.add(r);
+    g.add(box(5,.3,1,0xd9e6ee,0,.15,2));g.add(cyl(.35,.35,1.6,0x8d99a6,1.6,3.2,-.5));return g},
+  lighthouse(c){const g=new THREE.Group();g.add(cyl(1.1,1.5,4.6,c,0,2.3,0,10));g.add(cyl(1.22,1.32,1,0xd94f3d,0,3.1,0,10));
+    g.add(cyl(.8,.8,.9,0xffe9a8,0,5,0,8));g.add(cone(1.1,1,0x37474f,0,5.95,0,8));return g},
+  library(c){const g=new THREE.Group();g.add(box(4.2,2.6,3.2,c,0,1.3,0));g.add(box(4.6,.4,3.6,0x8a6642,0,2.8,0));
+    [-1.6,-.55,.55,1.6].forEach(x=>g.add(cyl(.22,.22,2.6,0xfff6e0,x,1.3,1.85,8)));g.add(box(1,1.7,.1,0x5b4632,0,.85,1.64));return g},
+  airport(c){const g=new THREE.Group();g.add(box(4.6,.25,2,0x6b7a89,0,.13,0));g.add(box(2.2,1.4,2.2,c,-1.4,.95,-1.6));
+    const plane=new THREE.Group();plane.add(cyl(.32,.42,2.4,0xffffff,0,0,0,8));plane.children[0].rotation.z=Math.PI/2;
+    plane.add(box(.5,.08,2.6,0xf2784b,-.1,.1,0));plane.add(box(.5,.7,.08,0xf2784b,-1.15,.35,0));
+    plane.position.set(.8,.75,0);g.add(plane);g.userData.plane=plane;return g},
+  generic(c){const g=new THREE.Group();g.add(box(3.2,3,3.2,c,0,1.5,0));const r=cone(2.7,1.5,0x7a9e7e,0,3.75,0,4);r.rotation.y=Math.PI/4;g.add(r);
+    g.add(box(.85,1.4,.08,0x8a6642,0,.7,1.64));[-.95,.95].forEach(x=>g.add(box(.6,.7,.08,0xbfe3f2,x,1.9,1.64)));g.add(tree(2.3,-1.2));return g}
+};
+
+const pickables=[]; const animated=[];
+async function buildCity(){
+  const city=await (await fetch('city.json')).json();
+  for(const b of city.buildings){
+    let g;
+    if(b.model_url){
+      try{const gltf=await new GLTFLoader().loadAsync(b.model_url);g=gltf.scene;
+        const bb=new THREE.Box3().setFromObject(g),s=bb.getSize(new THREE.Vector3());
+        const k=4.6/Math.max(s.x,s.z,0.001);g.scale.setScalar(k);
+        g.position.y=-bb.min.y*k;
+        g.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
+      }catch(e){console.warn('Polyfork model failed, template fallback',b.slug,e);g=(TEMPLATES[b.template]||TEMPLATES.generic)(b.color||'#f2d8a7')}
+    } else g=(TEMPLATES[b.template]||TEMPLATES.generic)(b.color||'#f2d8a7');
+    const holder=new THREE.Group(); holder.add(g);
+    holder.position.set(b.x*PLOT,0.14,b.z*PLOT);
+    holder.userData.building=b; scene.add(holder); pickables.push(holder);
+    if(g.userData.flag)animated.push(t=>{g.userData.flag.rotation.y=Math.sin(t*3)*.25});
+    if(g.userData.plane)animated.push(t=>{g.userData.plane.position.y=.75+Math.sin(t*2)*.08});
+  }
+}
+buildCity();
+
+const ray=new THREE.Raycaster(), ptr=new THREE.Vector2(); let downAt=0;
+renderer.domElement.addEventListener('pointerdown',()=>downAt=Date.now());
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(Date.now()-downAt>250)return;
+  ptr.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(ptr,camera);
+  const hit=ray.intersectObjects(pickables,true)[0]; if(!hit)return;
+  let o=hit.object; while(o&&!o.userData.building)o=o.parent; if(!o)return;
+  const b=o.userData.building;
+  cTitle.textContent=b.name;
+  cBody.textContent=`נבנה על ידי ${b.built_by||'תושבי העיר'} · ${b.date||''}${b.decision?` · החלטה: ${b.decision}`:''}`;
+  if(b.app){cLink.href=b.app;cLink.style.display='inline-block'}else cLink.style.display='none';
+  card.style.display='block';
+});
+
+newsBtn.onclick=async()=>{
+  const news=await (await fetch('news.json')).json();
+  newsList.innerHTML=news.slice().reverse().map(n=>`<div class="item"><b>${n.title}</b> <small>${n.date||''}</small><p>${n.body}</p>${
+    n.agents?`<div class="agents">${n.agents.map(a=>`<span class="${a.status==='ok'?'':'bad'}">${a.status==='ok'?'✓':'✗'} ${a.name}${a.reason?` — ${a.reason}`:''}</span>`).join('')}</div>`:''}</div>`).join('');
+  news.style.display=news.style.display==='block'?'none':'block';
+};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+renderer.setAnimationLoop(t=>{animated.forEach(f=>f(t/1000));controls.update();renderer.render(scene,camera)});
+</script>
+</body>
+</html>
