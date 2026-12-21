@@ -236,13 +236,18 @@ Rules:
     # 9) Add building to city at a free plot
     city = json.load(open("city.json"))
     taken = {(b["x"], b["z"]) for b in city["buildings"]}
-    try:  # workers' neighborhood plots are reserved
-        taken |= {(a["house"]["x"], a["house"]["z"])
-                  for a in json.load(open("agents.json"))["agents"]}
+    try:  # workers' houses ring around town hall: reserve nearby grid plots
+        for a in json.load(open("agents.json"))["agents"]:
+            hx, hz = a["house"]["x"], a["house"]["z"]
+            taken |= {(x, z) for x in range(-3, 4) for z in range(-3, 4)
+                      if (x - hx) ** 2 + (z - hz) ** 2 < 1.2}
     except Exception:
         pass
-    plot = next((x, z) for r in range(0, 4) for x in range(-r, r+1) for z in range(-r, r+1)
-                if (x, z) not in taken)
+    # app buildings go outside the workers' ring (radius ~2.3 plots)
+    candidates = [(x, z) for x in range(-3, 4) for z in range(-3, 4)
+                  if (x, z) not in taken]
+    candidates.sort(key=lambda p: (p[0] ** 2 + p[1] ** 2 < 7.3, p[0] ** 2 + p[1] ** 2))
+    plot = candidates[0]
     city["buildings"] = [b for b in city["buildings"] if b["slug"] != slug]
     city["buildings"].append({"slug": slug, "name": spec["name_he"], "x": plot[0], "z": plot[1],
         "template": template, "color": color, "app": app_path, "date": str(date.today()),
