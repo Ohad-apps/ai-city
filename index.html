@@ -138,14 +138,25 @@ renderer.domElement.addEventListener('pointerup',e=>{
   card.style.display='block';
 });
 
-newsBtn.onclick=async()=>{
-  const news=await (await fetch('news.json')).json();
-  newsList.innerHTML=news.slice().reverse().map(n=>`<div class="item"><b>${n.title}</b> <small>${n.date||''}</small><p>${n.body}</p>${
-    n.agents?`<div class="agents">${n.agents.map(a=>`<span class="${a.status==='ok'?'':'bad'}">${a.status==='ok'?'✓':'✗'} ${a.name}${a.reason?` — ${a.reason}`:''}</span>`).join('')}</div>`:''}</div>`).join('');
-  news.style.display=news.style.display==='block'?'none':'block';
-};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 renderer.setAnimationLoop(t=>{animated.forEach(f=>f(t/1000));controls.update();renderer.render(scene,camera)});
+</script>
+<script>
+document.getElementById('newsBtn').addEventListener('click', async () => {
+  const news = document.getElementById('news');
+  const open = news.style.display === 'block';
+  news.style.display = open ? 'none' : 'block';
+  if (open) return;
+  const list = document.getElementById('newsList');
+  list.innerHTML = '<p>טוען…</p>';
+  try {
+    const data = await (await fetch('news.json')).json();
+    list.innerHTML = data.slice().reverse().map(n =>
+      `<div class="item"><b>${n.title}</b> <small>${n.date||''}</small><p>${n.body}</p>` +
+      (n.agents ? `<div class="agents">${n.agents.map(a=>`<span class="${a.status==='ok'?'':'bad'}">${a.status==='ok'?'✓':'✗'} ${a.name}${a.reason?' — '+a.reason:''}</span>`).join('')}</div>` : '') +
+      `</div>`).join('') || '<p>אין חדשות עדיין.</p>';
+  } catch(e) { list.innerHTML = '<p>לא הצלחנו לטעון את העיתון.</p>'; }
+});
 </script>
 </body>
 </html>
