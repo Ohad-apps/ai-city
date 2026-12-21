@@ -57,6 +57,21 @@ def deputy(state, questions):
 def save_report(extra):
     os.makedirs("reports", exist_ok=True)
     rep = {"issue": ISSUE, "date": str(date.today()), "agents": AGENTS, **extra}
+    try:  # reflect last activity on the workers' houses (agents.json)
+        adata = json.load(open("agents.json"))
+        by_name = {}
+        for a in AGENTS: by_name[a["name"]] = a  # last report per agent wins
+        for ag in adata["agents"]:
+            short = ag["name"].split()[0]
+            hit = by_name.get(ag["name"]) or by_name.get(short)
+            if hit:
+                ag["last_status"] = hit["status"]; ag["last_reason"] = hit["reason"]
+                ag["last_active"] = str(date.today())
+                ag["status"] = "failed" if hit["status"] == "failed" else "idle"
+                ag["task"] = hit["reason"] or "מחכה להחלטה הבאה"
+        json.dump(adata, open("agents.json", "w"), ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"[agent] agents.json update failed: {e}", flush=True)
     json.dump(rep, open(f"reports/{ISSUE}.json", "w"), ensure_ascii=False, indent=2)
     rows = "\n".join(
         f"| {a['name']} | {'✓' if a['status']=='ok' else '✗' if a['status']=='failed' else '—'} | {a['reason']} |"
@@ -221,6 +236,11 @@ Rules:
     # 9) Add building to city at a free plot
     city = json.load(open("city.json"))
     taken = {(b["x"], b["z"]) for b in city["buildings"]}
+    try:  # workers' neighborhood plots are reserved
+        taken |= {(a["house"]["x"], a["house"]["z"])
+                  for a in json.load(open("agents.json"))["agents"]}
+    except Exception:
+        pass
     plot = next((x, z) for r in range(0, 4) for x in range(-r, r+1) for z in range(-r, r+1)
                 if (x, z) not in taken)
     city["buildings"] = [b for b in city["buildings"] if b["slug"] != slug]
