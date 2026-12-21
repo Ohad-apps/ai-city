@@ -23,6 +23,8 @@
   .agents{margin-top:8px;font-size:13px;color:#4a6572}
   .agents span{display:inline-block;background:#eef6ea;border-radius:8px;padding:2px 8px;margin:2px 0 2px 4px}
   .agents span.bad{background:#fde8e0}
+  #credit{position:fixed;bottom:6px;left:10px;font-size:11px;color:#23404f99;z-index:4}
+  #credit a{color:#23404f99}
   #hint{position:fixed;bottom:16px;right:0;left:0;text-align:center;color:#23404faa;font-size:14px;pointer-events:none;z-index:4}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
@@ -30,7 +32,8 @@
 <body>
 <div id="scene"></div>
 <header><h1>🏛️ עיר הסוכנים</h1><button id="newsBtn">📰 עיתון העיר</button></header>
-<div id="hint">גררו לסיבוב · צבטו לזום · לחצו על בניין</div>
+<div id="credit">מודלי תלת־ממד: <a href="https://polyfork.dev" target="_blank" rel="noopener">Polyfork</a></div>
+<div id="hint">גררו לסיבוב · צבטו לזום · לחצו על בניין או על בית של עובד</div>
 <div id="card"><button class="close" onclick="card.style.display='none'">✕</button><h2 id="cTitle"></h2><p id="cBody"></p><a id="cLink" href="#" style="display:none">פתחו את האפליקציה</a></div>
 <div id="news"><h2>📰 עיתון העיר</h2><div id="newsList"></div></div>
 <script type="module">
@@ -109,11 +112,16 @@ async function buildCity(){
     if(b.model_url){
       try{const gltf=await new GLTFLoader().loadAsync(b.model_url);g=gltf.scene;
         const bb=new THREE.Box3().setFromObject(g),s=bb.getSize(new THREE.Vector3());
-        const k=4.6/Math.max(s.x,s.z,0.001);g.scale.setScalar(k);
+        const k=(b.scale_target||4.6)/Math.max(s.x,s.z,0.001);g.scale.setScalar(k);
         g.position.y=-bb.min.y*k;
         g.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
       }catch(e){console.warn('Polyfork model failed, template fallback',b.slug,e);g=(TEMPLATES[b.template]||TEMPLATES.generic)(b.color||'#f2d8a7')}
     } else g=(TEMPLATES[b.template]||TEMPLATES.generic)(b.color||'#f2d8a7');
+    if(b.slug==='town-hall'&&!g.userData.flag){
+      const bb2=new THREE.Box3().setFromObject(g),top=bb2.max.y;
+      const pole=cyl(.04,.04,1.7,0x666666,0,top+.8,0);g.add(pole);
+      const flag=box(1,.58,.05,0xf2784b,.52,top+1.35,0);g.add(flag);g.userData.flag=flag;
+    }
     const holder=new THREE.Group(); holder.add(g);
     holder.position.set(b.x*PLOT,0.14,b.z*PLOT);
     holder.userData.building=b; scene.add(holder); pickables.push(holder);
@@ -123,6 +131,67 @@ async function buildCity(){
 }
 buildCity();
 
+
+// ---- Workers' neighborhood: one house + citizen per agent ----
+const HOUSE_URL='https://polyfork.dev/cdn/small-detached-house-36b4fa.glb';
+function labelSprite(text,color){
+  const c=document.createElement('canvas');c.width=512;c.height=128;
+  const x=c.getContext('2d');
+  x.fillStyle='rgba(255,253,246,.92)';
+  x.beginPath();x.roundRect(56,18,400,92,26);x.fill();
+  x.fillStyle=color;x.beginPath();x.arc(416,64,17,0,7);x.fill();
+  x.fillStyle='#23404f';x.font='bold 44px -apple-system,"Segoe UI",sans-serif';
+  x.textAlign='center';x.textBaseline='middle';x.fillText(text,238,66);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+  sp.scale.set(3.6,.9,1);return sp;
+}
+function citizen(color){
+  const g=new THREE.Group();
+  g.add(cyl(.2,.26,.62,color,0,.55,0,8));
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),M(0xf2c9a0));
+  head.position.y=1.08;head.castShadow=true;g.add(head);
+  g.add(cone(.3,.34,color,0,1.38,0,8));
+  return g;
+}
+async function buildAgents(){
+  let data; try{data=await (await fetch('agents.json')).json()}catch(e){console.warn('agents.json failed',e);return}
+  let houseProto=null;
+  try{const gltf=await new GLTFLoader().loadAsync(HOUSE_URL);houseProto=gltf.scene;
+    console.log('Polyfork worker house loaded');
+  }catch(e){console.warn('Polyfork house failed, primitive fallback',e)}
+  data.agents.forEach((a,i)=>{
+    const hx=a.house.x*PLOT, hz=a.house.z*PLOT;
+    let house;
+    if(houseProto){
+      house=houseProto.clone(true);
+      const bb=new THREE.Box3().setFromObject(house),s=bb.getSize(new THREE.Vector3());
+      const k=4.4/Math.max(s.x,s.z,0.001);house.scale.setScalar(k);
+      house.position.y=-bb.min.y*k;
+      house.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;
+        o.material=o.material.clone();
+        o.material.color=new THREE.Color(a.color).lerp(new THREE.Color(0xffffff),.55);}});
+    } else house=TEMPLATES.house(a.color);
+    const holder=new THREE.Group();holder.add(house);
+    const dot=a.status==='working'?'#f2c14e':a.status==='failed'?'#d94f3d':'#5da85f';
+    const label=labelSprite(a.name,dot);label.position.y=5.1;holder.add(label);
+    holder.position.set(hx,.14,hz);holder.userData.agent=a;
+    scene.add(holder);pickables.push(holder);
+    // citizen walks house <-> town hall (idle), stands at town hall (working), at home (failed)
+    const fig=citizen(new THREE.Color(a.color).getHex());
+    fig.userData.agent=a;scene.add(fig);pickables.push(fig);
+    const home=new THREE.Vector3(hx,0.14,hz-3.4), work=new THREE.Vector3((i-3)*1.1,0.14,3.6);
+    animated.push(t=>{
+      if(a.status==='working'){fig.position.copy(work);fig.position.y=.14+Math.abs(Math.sin(t*2+i))*.05;return}
+      if(a.status==='failed'){fig.position.copy(home);return}
+      const ph=(Math.sin(t*.22+i*1.7)+1)/2; // 0 home .. 1 town hall
+      fig.position.lerpVectors(home,work,ph);
+      fig.position.y=.14+Math.abs(Math.sin(t*7+i*2))*.07;
+      fig.rotation.y=Math.atan2(work.x-home.x,work.z-home.z)+(Math.cos(t*.22+i*1.7)<0?Math.PI:0);
+    });
+  });
+}
+buildAgents();
+
 const ray=new THREE.Raycaster(), ptr=new THREE.Vector2(); let downAt=0;
 renderer.domElement.addEventListener('pointerdown',()=>downAt=Date.now());
 renderer.domElement.addEventListener('pointerup',e=>{
@@ -130,7 +199,17 @@ renderer.domElement.addEventListener('pointerup',e=>{
   ptr.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
   ray.setFromCamera(ptr,camera);
   const hit=ray.intersectObjects(pickables,true)[0]; if(!hit)return;
-  let o=hit.object; while(o&&!o.userData.building)o=o.parent; if(!o)return;
+  let o=hit.object; while(o&&!o.userData.building&&!o.userData.agent)o=o.parent; if(!o)return;
+  if(o.userData.agent){
+    const a=o.userData.agent;
+    const st=a.status==='working'?'🟡 עובד עכשיו':a.status==='failed'?'🔴 נכשל בפעם האחרונה':'🟢 פנוי';
+    cTitle.textContent=`🏠 ${a.name}`;
+    cBody.textContent=`${a.model} · ${st}\n${a.task||''}`+
+      (a.last_status?`\nפעילות אחרונה: ${a.last_status==='ok'?'✓':'✗'} ${a.last_reason||''}`:'')+
+      (a.last_active?` · ${a.last_active}`:'');
+    cBody.style.whiteSpace='pre-line';
+    cLink.style.display='none';card.style.display='block';return;
+  }
   const b=o.userData.building;
   cTitle.textContent=b.name;
   cBody.textContent=`נבנה על ידי ${b.built_by||'תושבי העיר'} · ${b.date||''}${b.decision?` · החלטה: ${b.decision}`:''}`;
