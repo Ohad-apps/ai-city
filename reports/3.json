@@ -1,0 +1,29 @@
+{
+  "issue": "3",
+  "date": "2026-12-21",
+  "agents": [
+    {
+      "name": "פקיד",
+      "status": "ok",
+      "reason": "מפרט: מזג אוויר ישראל"
+    },
+    {
+      "name": "סגן",
+      "status": "failed",
+      "reason": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה"
+    },
+    {
+      "name": "מהנדס",
+      "status": "failed",
+      "reason": "GLM לא עונה: HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — הבנייה נעצרת, אין גיבוי"
+    }
+  ],
+  "headline": "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.",
+  "deputy": {},
+  "spec": {
+    "slug": "israel-weather-app",
+    "name_he": "מזג אוויר ישראל",
+    "spec": "אפליקציית ווב סטטית אחת בעברית, מותאמת לאייפון (PWA). מציגה תחזית חיה לפי עיר בישראל עם טמפרטורה, רוח, לחות, תחזית שעתית ויומית ומפה אינטראקטיבית. ממשק מינימליסטי, טעינה מהירה ועיצוב רספונסיבי למסכי מובייל.",
+    "building": "station"
+  }
+}
