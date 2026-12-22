@@ -22,9 +22,9 @@ API = "https://integrate.api.nvidia.com/v1"
 ISSUE = os.environ.get("ISSUE_NUMBER", "0")
 TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
-# Mayor override: [mayor-override] marker in title/body (author gate in the
-# workflow already restricts decisions to ohadiyy), or MAYOR_OVERRIDE=1 env
-# on a workflow_dispatch resume. Deputy veto is recorded, then overridden.
+# Deputy is advisory only (mayor order 2026-12-22): opinion recorded in
+# report/status/newspaper, never vetoes or halts. [mayor-override] marker
+# is obsolete/harmless, kept only for resume compatibility.
 MAYOR_OVERRIDE = (os.environ.get("MAYOR_OVERRIDE") == "1"
                   or "[mayor-override]" in TITLE or "[mayor-override]" in BODY)
 RESUME = os.environ.get("RESUME") == "1"  # resume from engineer, no clerk/deputy rerun
@@ -280,15 +280,10 @@ def stage_deputy(S):
     decision_text = f"{TITLE}\n{BODY}".strip()
     try:
         ans = deputy(f"החלטת ראש העיר: {decision_text}\nמפרט: {spec['spec']}",
-            "האם העיר צריכה לבנות את האפליקציה הזו? היא חייבת להיות אפליקציית ווב סטטית בטוחה וישימה.")
-        S["deputy_info"] = ans
-        report("סגן", "ok", f"אישור {ans['approve']} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]} | {ans.get('allocation','')[:80]}")
-        if not ans["approve"] or ans["confidence"] < 0.6:
-            if MAYOR_OVERRIDE:
-                S["deputy_info"] = {**ans, "overridden_by_mayor": True}
-                report("סגן", "skipped", "וטו הסגן נעקף בהוראת ראש העיר ([mayor-override]) — הבנייה ממשיכה")
-            else:
-                halt(S, 3, f"⏸️ הסגן לא אישר בביטחון מספיק (אישור {ans['approve']}, ביטחון {ans['confidence']:.0%}) — מחכה להכרעת ראש העיר. לא נבנה כלום. לעקיפה: [mayor-override] בכותרת/גוף ה־issue.")
+            "כתוב חוות דעת מייעצת בלבד לעיתון העיר: האם כדאי לבנות את האפליקציה הזו? אין לך סמכות וטו, ראש העיר מחליט והבנייה תמשיך בכל מקרה.")
+        S["deputy_info"] = {**ans, "advisory_only": True}
+        verdict = "בעד" if ans["approve"] else "נגד"
+        report("סגן", "ok", f"חוות דעת (מייעץ בלבד): {verdict} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]} | {ans.get('allocation','')[:80]}. ראש העיר מחליט, הבנייה ממשיכה בכל מקרה.")
     except Exception as e:
         report("סגן", "failed", f"{str(e)[:180]} — ממשיכים בחלוקה רגילה")
 
@@ -583,23 +578,17 @@ def stage_critic(S):
 
 def stage_deputy_final(S):
     spec = S["spec"]
-    if MAYOR_OVERRIDE:
-        S["deputy_info"] = {**(S.get("deputy_info") or {}), "overridden_by_mayor": True,
-                            "final": {"approve": True, "overridden_by_mayor": True}}
-        report("סגן", "skipped", "אישור סופי: וטו נעקף בהוראת ראש העיר — הסגן לא מטיל וטו נוסף")
-        return
     try:
         ctx = (f"הבנייה נעצרה: {S['halt']['headline'][:200]}" if S["halt"]
                else f"נבנתה האפליקציה {spec['name_he']}. ציון מבקר: {S['critic_score']}/10.")
         ans = deputy(ctx + " " +
                      f"סטטוס סוכנים: {json.dumps(AGENTS, ensure_ascii=False)[:800]}",
-            "האם להוסיף את הבניין הזה לעיר, או אם הבנייה נעצרה — האם נכון לעצור ולהסלים לראש העיר?")
-        S["deputy_info"]["final"] = ans
-        report("סגן", "ok", f"אישור סופי {ans['approve']} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]}")
-        if not S["halt"] and (not ans["approve"] or ans["confidence"] < 0.6):
-            halt(S, 3, f"⏸️ הסגן לא אישר סופית (אישור {ans['approve']}, ביטחון {ans['confidence']:.0%}) — מחכה לראש העיר. האפליקציה בנויה, הבניין לא עלה.")
+            "כתוב חוות דעת מייעצת בלבד לעיתון העיר על התוצאה. אין לך סמכות וטו, ראש העיר מחליט.")
+        S["deputy_info"]["final"] = {**ans, "advisory_only": True}
+        verdict = "בעד" if ans["approve"] else "נגד"
+        report("סגן", "ok", f"חוות דעת סופית (מייעץ בלבד): {verdict} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]}. הבניין עולה בכל מקרה.")
     except Exception as e:
-        report("סגן", "failed", f"אישור סופי נכשל: {str(e)[:150]} — ממשיכים")
+        report("סגן", "failed", f"חוות דעת סופית נכשלה: {str(e)[:150]} — ממשיכים")
 
 def stage_painter(S):
     spec, slug = S["spec"], S["slug"]
@@ -627,14 +616,27 @@ def stage_journalist(S):
         angle = (f"על כך שהבנייה של {spec['name_he']} נתקעה היום ({S['halt']['headline'][:160]}) "
                  "והעיר מחכה לראש העיר" if S["halt"] else
                  f"על פתיחת האפליקציה {spec['name_he']} והבניין החדש בעיר")
+        dep = S.get("deputy_info") or {}
+        dep_text = ""
+        if dep.get("reason_he"):
+            dep_text = (f" חוות דעת הסגן (מייעץ בלבד, בלי וטו): "
+                        f"{'בעד' if dep.get('approve') else 'נגד'} "
+                        f"בביטחון {dep.get('confidence', 0):.0%} — {dep['reason_he'][:200]}.")
+            fin = dep.get("final") or {}
+            if fin.get("reason_he"):
+                dep_text += f" חוות דעתו הסופית: {fin['reason_he'][:200]}"
         S["article"] = chat(SUPER, [{"role": "user", "content":
             f"אתה עיתונאי עיר הסוכנים. כתוב ידיעה קצרה ומשעשעת בעברית (3-4 משפטים) {angle}. "
-            f"החלטת ראש העיר: {decision_text}"}],
+            f"החלטת ראש העיר: {decision_text}.{dep_text} "
+            "כלול בידיעה את חוות דעת הסגן במשפט אחד."}],
             max_tokens=600, thinking_off=True).strip()
         report("עיתונאי", "ok", "ידיעה פורסמה")
     except Exception as e:
-        S["article"] = (f"הבנייה של {spec['name_he']} נתקעה היום. העיר מחכה לראש העיר."
-                        if S["halt"] else f"האפליקציה {spec['name_he']} נפתחה בעיר.")
+        dep = S.get("deputy_info") or {}
+        dep_note = (f" הסגן (מייעץ בלבד) היה {'בעד' if dep.get('approve') else 'נגד'}: "
+                    f"{dep.get('reason_he','')[:150]}" if dep.get("reason_he") else "")
+        S["article"] = ((f"הבנייה של {spec['name_he']} נתקעה היום. העיר מחכה לראש העיר."
+                        if S["halt"] else f"האפליקציה {spec['name_he']} נפתחה בעיר.") + dep_note)
         report("עיתונאי", "failed", f"{str(e)[:150]} — פורסמה ידיעה קצרה")
 
 # ---- apps index page (town hall -> apps.html) ----
