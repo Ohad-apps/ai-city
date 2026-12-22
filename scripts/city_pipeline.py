@@ -75,50 +75,78 @@ def chat(model, messages, max_tokens=4000, effort=None, thinking_off=False, time
 GLM_IDLE = 120  # seconds without any streamed chunk = model not thinking/writing
 
 def chat_stream(model, messages, max_tokens=4000, effort=None, idle=GLM_IDLE, label="GLM", early_exit=False):
-    """Streaming chat with idle timeout only, no total time limit.
+    """Streaming chat, idle timeout only, reasoning visible in log.
 
-    The socket timeout applies per read, so as long as chunks keep
-    arriving (reasoning or content) the call may run indefinitely.
-    Fails only on HTTP error or `idle` seconds with no chunk at all.
-    Returns (content, stats)."""
+    Reasoning stays HIGH (mayor order): delta.reasoning_content /
+    delta.reasoning / delta.thinking are parsed, logged with snippets,
+    and count as input. Any SSE line (incl. keepalives/comments) counts
+    as input and resets the idle socket timeout. Fails only on HTTP
+    error or `idle` seconds with literally nothing arriving.
+    """
     p = {"model": model, "messages": messages, "max_tokens": max_tokens, "stream": True}
     if effort: p["reasoning_effort"] = effort
+    # Inkling returns reasoning in delta.reasoning; make sure it is included.
+    if model.startswith("thinkingmachines/"):
+        p["include_reasoning"] = True
     req = urllib.request.Request(f"{API}/chat/completions",
         data=json.dumps(p).encode(),
-        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
-    t0 = time.time(); first = None; chunks = 0; parts = []; last_log = t0
+        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json",
+                 "Accept": "text/event-stream"})
+    t0 = time.time(); first = None; chunks = 0; parts = []
+    rchunks = 0; rchars = 0; last_log = t0; snippet = ""
     try:
         with urllib.request.urlopen(req, timeout=idle) as r:
-            for raw in r:
+            while True:
+                raw = r.readline()
+                if not raw:
+                    break
                 line = raw.decode("utf-8", "replace").strip()
+                if not line:
+                    continue  # blank SSE separator; socket read already reset idle
+                now = time.time()
                 if not line.startswith("data:"):
+                    # keepalive/comment/event line = input, model/connection alive
+                    chunks += 1
+                    print(f"[stream] {label}: keepalive/input {line[:80]!r} at {int(now-t0)}s", flush=True)
+                    if first is None: first = now - t0
+                    if early_exit: break
                     continue
                 data = line[5:].strip()
                 if data == "[DONE]":
                     break
                 chunks += 1
-                now = time.time()
                 if first is None:
                     first = now - t0
-                    print(f"[stream] {label}: first token after {first:.1f}s", flush=True)
-                    if early_exit:
-                        break
-                elif now - last_log >= 30:
-                    last_log = now
-                    print(f"[stream] {label}: thinking/writing, {chunks} chunks, {int(now-t0)}s", flush=True)
+                    print(f"[stream] {label}: first input after {first:.1f}s", flush=True)
                 try:
-                    delta = json.loads(data)["choices"][0].get("delta", {})
+                    delta = json.loads(data)["choices"][0].get("delta", {}) or {}
                 except Exception:
-                    continue
+                    delta = {}
+                reasoning = (delta.get("reasoning_content") or delta.get("reasoning")
+                             or delta.get("thinking") or "")
+                if reasoning:
+                    rchunks += 1; rchars += len(reasoning)
+                    snippet = (snippet + reasoning)[-160:]
+                    if rchunks == 1 or now - last_log >= 5:
+                        last_log = now
+                        print(f"[thinking] {label}: {rchunks} reasoning chunks, {rchars} chars, "
+                              f"{int(now-t0)}s: ...{snippet[-120:]!r}", flush=True)
                 if delta.get("content"):
                     parts.append(delta["content"])
+                elif not reasoning and now - last_log >= 30:
+                    last_log = now
+                    print(f"[stream] {label}: input flowing, {chunks} chunks, {int(now-t0)}s", flush=True)
+                if early_exit and (reasoning or delta.get("content")):
+                    print(f"[stream] {label}: alive (reasoning={bool(reasoning)}), ping done", flush=True)
+                    break
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8','replace')[:300]}")
     except Exception as e:
         raise RuntimeError(f"no input for {idle}s or stream error after {chunks} chunks "
-                           f"({int(time.time()-t0)}s): {type(e).__name__}: {e}")
+                           f"({rchunks} reasoning, {int(time.time()-t0)}s): {type(e).__name__}: {e}")
     stats = {"first_token_s": round(first, 1) if first is not None else None,
-             "chunks": chunks, "total_s": int(time.time() - t0)}
+             "chunks": chunks, "reasoning_chunks": rchunks, "reasoning_chars": rchars,
+             "total_s": int(time.time() - t0)}
     print(f"[stream] {label}: done {stats}", flush=True)
     if chunks == 0:
         raise RuntimeError(f"stream ended with no chunks ({stats['total_s']}s)")
@@ -428,7 +456,7 @@ def stage_painter(S):
     try:
         code, d = http("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b",
             {"prompt": f"cute very low-poly pastel city poster for an app called {spec['name_he']}, "
-                       "flat colors, no text", "mode": "base", "cfg_scale": 3.5,
+                       "flat colors, no text", "mode": "base", "cfg_scale": 1.0,
              "width": 768, "height": 768, "steps": 4}, timeout=120)
         print(f"[agent] צייר HTTP {code}", flush=True)
         b64 = (d.get("artifacts") or [{}])[0].get("base64")
