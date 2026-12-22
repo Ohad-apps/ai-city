@@ -25,6 +25,18 @@
       "template": "park",
       "x": 3,
       "z": 3
+    },
+    {
+      "slug": "warzone-live-map",
+      "name": "וורזון - מפת מלחמה חיה",
+      "x": 0,
+      "z": -3,
+      "template": "airport",
+      "color": "#A8C6DF",
+      "app": "apps/warzone-live-map/index.html",
+      "date": "2026-12-22",
+      "decision": "Warzone — מפת מלחמה חיה",
+      "built_by": "מהנדס העיר (GLM-5.3 Flash)"
     }
   ],
   "name": "עיר הסוכנים"
