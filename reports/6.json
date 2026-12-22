@@ -1,0 +1,31 @@
+{
+  "issue": "6",
+  "date": "2026-12-22",
+  "agents": [
+    {
+      "name": "פקיד",
+      "status": "ok",
+      "reason": "מפרט: מזג אוויר ישראל"
+    },
+    {
+      "name": "סגן",
+      "status": "failed",
+      "reason": "HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — ממשיכים בחלוקה רגילה"
+    },
+    {
+      "name": "מהנדס",
+      "status": "failed",
+      "reason": "GLM לא עונה: no input for 120s or stream error after 0 chunks (120s): TimeoutError: The read operation timed out — הבנייה נעצרת, אין גיבוי"
+    }
+  ],
+  "headline": "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.",
+  "deputy": {},
+  "spec": {
+    "slug": "weather-israel",
+    "name_he": "מזג אוויר ישראל",
+    "spec": "אפליקציית ווב סטטית אחת (PWA) בשפה העברית, במותאם מראש לאייפון (Mobile-first, מסך מלא). כוללת תחזית חיה לפי עירה בישראל עם טמפרטורה, רוח, לחות, תחזית שעתית ויומית ומפה אינטראקטיבית. המבנה הפיזי מתבסס על מודל תחנת המזג האוויר של Polyfork: https://polyfork.dev/asset/weather-station-mast-f84278",
+    "building": "station"
+  },
+  "critic_score": null,
+  "plot": null
+}

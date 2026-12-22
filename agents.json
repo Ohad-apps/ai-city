@@ -11,9 +11,9 @@
         "z": -2.071
       },
       "status": "failed",
-      "task": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה",
+      "task": "HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — ממשיכים בחלוקה רגילה",
       "last_status": "failed",
-      "last_reason": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה",
+      "last_reason": "HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — ממשיכים בחלוקה רגילה",
       "last_active": "2026-12-22"
     },
     {
@@ -27,9 +27,9 @@
         "z": -0.509
       },
       "status": "failed",
-      "task": "GLM לא עונה: HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — הבנייה נעצרת, אין גיבוי",
+      "task": "GLM לא עונה: no input for 120s or stream error after 0 chunks (120s): TimeoutError: The read operation timed out — הבנייה נעצרת, אין גיבוי",
       "last_status": "failed",
-      "last_reason": "GLM לא עונה: HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — הבנייה נעצרת, אין גיבוי",
+      "last_reason": "GLM לא עונה: no input for 120s or stream error after 0 chunks (120s): TimeoutError: The read operation timed out — הבנייה נעצרת, אין גיבוי",
       "last_active": "2026-12-22"
     },
     {
