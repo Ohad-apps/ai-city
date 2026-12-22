@@ -1,13 +1,23 @@
 #!/usr/bin/env python3
 """AI City pipeline: mayor decision -> agents -> app + building.
+
+Split into per-agent stages so each agent is its own GitHub Actions step;
+the jobs/steps API then shows exactly who is working right now (the city
+front-end polls it). Stages: clerk, deputy, engineer, architect, critic,
+deputy-final, painter, journalist, finalize. Intermediate state lives in
+.city_state.json between steps (gitignored, deleted by finalize).
+
 Every agent outcome is recorded (ok/failed/skipped + reason) in
 reports/<issue>.json, printed to the workflow log, and rendered as a
 Hebrew status table in /tmp/comment.md. Non-fatal failures are never silent.
-Exit: 0 built, 3 escalated to mayor, 1 failed."""
+A fatal stage records the halt in state and still exits 0 so later steps
+run (and visibly skip); finalize writes the real exit code to
+GITHUB_OUTPUT: 0 built, 3 escalated to mayor, 1 failed.
+Running with no stage argument runs all stages in sequence (local use)."""
 import base64, json, os, re, subprocess, sys, time, urllib.request, urllib.error
 from datetime import date
 
-KEY = os.environ["NVIDIA_API_KEY"]
+KEY = os.environ.get("NVIDIA_API_KEY", "")
 API = "https://integrate.api.nvidia.com/v1"
 ISSUE = os.environ.get("ISSUE_NUMBER", "0")
 TITLE = os.environ.get("ISSUE_TITLE", "")
@@ -15,7 +25,14 @@ BODY = os.environ.get("ISSUE_BODY", "")
 GLM = "z-ai/glm-5.3-flash"
 SUPER = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 DECISION = "nvidia/nemotron-3.5-decision-8b"
-AGENTS = []  # {name,status,reason}
+STATE_FILE = ".city_state.json"
+AGENTS = []  # {name,status,reason}; bound to state["agents"] on load
+
+STAGES = ["clerk", "deputy", "engineer", "architect", "critic",
+          "deputy-final", "painter", "journalist", "finalize"]
+STAGE_AGENT = {"clerk": "פקיד", "deputy": "סגן", "deputy-final": "סגן",
+               "engineer": "מהנדס", "architect": "אדריכל", "critic": "מבקר",
+               "painter": "צייר", "journalist": "עיתונאי"}
 
 def report(name, status, reason=""):
     AGENTS.append({"name": name, "status": status, "reason": reason})
@@ -80,9 +97,27 @@ def save_report(extra):
         f"{extra.get('headline','')}\n\n| סוכן | מצב | פרטים |\n|---|---|---|\n{rows}\n")
     return rep
 
-def main():
+# ---- state between steps ----
+def load_state():
+    global AGENTS
+    if os.path.exists(STATE_FILE):
+        S = json.load(open(STATE_FILE))
+    else:
+        S = {"agents": [], "deputy_info": {}, "spec": None, "slug": None,
+             "template": "generic", "color": "#f2d8a7", "critic_score": None,
+             "poster": None, "article": None, "halt": None}
+    AGENTS = S["agents"]
+    return S
+
+def save_state(S):
+    json.dump(S, open(STATE_FILE, "w"), ensure_ascii=False, indent=2)
+
+def halt(S, exit_code, headline):
+    S["halt"] = {"exit_code": exit_code, "headline": headline}
+
+# ---- stages ----
+def stage_clerk(S):
     decision_text = f"{TITLE}\n{BODY}".strip()
-    # 1) Clerk: decision -> spec
     try:
         out = chat(SUPER, [{"role": "user", "content":
             "אתה פקיד עיריית עיר הסוכנים. ראש העיר החליט:\n" + decision_text +
@@ -99,10 +134,12 @@ def main():
         spec = {"slug": slug, "name_he": TITLE.replace("[city]", "").strip(),
                 "spec": decision_text, "building": "generic"}
         report("פקיד", "skipped", "נבנה מפרט גולמי מההחלטה")
-    slug = re.sub(r"[^a-z0-9-]", "", spec["slug"].lower())[:40]
+    S["spec"] = spec
+    S["slug"] = re.sub(r"[^a-z0-9-]", "", spec["slug"].lower())[:40]
 
-    # 2) Deputy: allocation + approval probability
-    deputy_info = {}
+def stage_deputy(S):
+    spec = S["spec"]
+    decision_text = f"{TITLE}\n{BODY}".strip()
     try:
         ans = deputy(f"Mayor decision: {decision_text}\nSpec: {spec['spec']}", {
             "approve": {"type": "noul", "instructions":
@@ -111,26 +148,24 @@ def main():
                 "criteria": {"simple": "single screen, simple logic",
                              "medium": "several features or game logic",
                              "complex": "3D, physics, or heavy state"}}})
-        deputy_info = ans
+        S["deputy_info"] = ans
         prob = ans.get("approve", {}).get("noul")
         report("סגן", "ok", f"אישור {prob}, מורכבות {ans.get('complexity',{}).get('choice')}")
         if prob is not None and prob < 0.6:
-            save_report({"headline": f"⏸️ הסגן לא בטוח (הסתברות אישור {prob:.0%}) — מחכה להכרעת ראש העיר. לא נבנה כלום.",
-                         "deputy": deputy_info, "spec": spec})
-            return 3
+            halt(S, 3, f"⏸️ הסגן לא בטוח (הסתברות אישור {prob:.0%}) — מחכה להכרעת ראש העיר. לא נבנה כלום.")
     except Exception as e:
         report("סגן", "failed", f"{str(e)[:180]} — ממשיכים בחלוקה רגילה")
 
-    # 3) GLM probe (no fallback builder: failure stops the build)
+def stage_engineer(S):
+    spec, slug = S["spec"], S["slug"]
+    # GLM probe (no fallback builder: failure stops the build, visibly)
     try:
         chat(GLM, [{"role": "user", "content": "OK"}], max_tokens=256, effort="low", timeout=120)
         report("מהנדס", "ok", "GLM עונה, מתחיל לבנות")
     except Exception as e:
         report("מהנדס", "failed", f"GLM לא עונה: {str(e)[:180]} — הבנייה נעצרת, אין גיבוי")
-        save_report({"headline": "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.", "deputy": deputy_info, "spec": spec})
-        return 1
-
-    # 4) Engineer builds the app with OpenCode/GLM
+        halt(S, 1, "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.")
+        return
     prompt = f"""You are the city engineer of AI City. Build ONE static web app.
 App name (Hebrew): {spec['name_he']}
 Spec: {spec['spec']}
@@ -151,12 +186,13 @@ Rules:
     app_path = f"apps/{slug}/index.html"
     if r.returncode != 0 or not os.path.exists(app_path):
         report("מהנדס", "failed", f"OpenCode exit {r.returncode}, app exists={os.path.exists(app_path)}")
-        save_report({"headline": "❌ הבנייה נכשלה.", "deputy": deputy_info, "spec": spec})
-        return 1
+        halt(S, 1, "❌ הבנייה נכשלה.")
+        return
     AGENTS[-1] = {"name": "מהנדס", "status": "ok",
                   "reason": f"בנה את {spec['name_he']} ב־{int(time.time()-t0)} שניות"}
 
-    # 5) Architect: building template + color (Polyfork model_url optional from app)
+def stage_architect(S):
+    spec = S["spec"]
     template = spec.get("building", "generic")
     if template not in ("house","tower","shop","station","lighthouse","library","airport","generic"):
         template = "generic"
@@ -167,14 +203,16 @@ Rules:
             "וצבע פסטלי אחד. החזר JSON בלבד: {\"template\":\"...\",\"color\":\"#rrggbb\",\"opinion\":\"חוות דעת קצרה בעברית\"}"}],
             max_tokens=1000, effort="low")
         arch = jparse(out)
-        template = arch.get("template", template); color = arch.get("color", "#f2d8a7")
-        report("אדריכל", "ok", f"{template} {color} — {arch.get('opinion','')[:120]}")
+        template = arch.get("template", template); S["color"] = arch.get("color", "#f2d8a7")
+        report("אדריכל", "ok", f"{template} {S['color']} — {arch.get('opinion','')[:120]}")
     except Exception as e:
-        color = "#f2d8a7"
+        S["color"] = "#f2d8a7"
         report("אדריכל", "failed", f"{str(e)[:150]} — נבחר {template} כברירת מחדל")
+    S["template"] = template
 
-    # 6) QA: screenshots + blank check + GLM visual critic
-    critic_score = None
+def stage_critic(S):
+    spec, slug = S["spec"], S["slug"]
+    app_path = f"apps/{slug}/index.html"
     try:
         shots = screenshot(app_path)
         blank = [s for s in shots if is_blank(s)]
@@ -186,37 +224,32 @@ Rules:
              "הסתכל בצילום והחזר JSON בלבד: {\"score\":1-10,\"verdict\":\"משפט בעברית\"}"},
             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img}"}}]}],
             max_tokens=1000, effort="low")
-        crit = jparse(out); critic_score = crit.get("score")
-        report("מבקר", "ok", f"ציון {critic_score}/10 — {crit.get('verdict','')[:120]}")
-        if critic_score is not None and critic_score < 4:
-            save_report({"headline": f"❌ המבקר פסל את האפליקציה (ציון {critic_score}/10). הבניין לא עלה לעיר.",
-                         "deputy": deputy_info, "spec": spec, "critic_score": critic_score})
-            return 1
+        crit = jparse(out); S["critic_score"] = crit.get("score")
+        report("מבקר", "ok", f"ציון {S['critic_score']}/10 — {crit.get('verdict','')[:120]}")
+        if S["critic_score"] is not None and S["critic_score"] < 4:
+            halt(S, 1, f"❌ המבקר פסל את האפליקציה (ציון {S['critic_score']}/10). הבניין לא עלה לעיר.")
     except Exception as e:
         report("מבקר", "failed", str(e)[:200])
         if "מסך ריק" in str(e):
-            save_report({"headline": "❌ QA: האפליקציה ריקה/שבורת. הבניין לא עלה לעיר.",
-                         "deputy": deputy_info, "spec": spec})
-            return 1
+            halt(S, 1, "❌ QA: האפליקציה ריקה/שבורת. הבניין לא עלה לעיר.")
 
-    # 7) Deputy final approval
+def stage_deputy_final(S):
+    spec = S["spec"]
     try:
-        ans = deputy(f"Built app {spec['name_he']}. Critic score: {critic_score}. "
+        ans = deputy(f"Built app {spec['name_he']}. Critic score: {S['critic_score']}. "
                      f"Agents: {json.dumps(AGENTS, ensure_ascii=False)}", {
             "approve": {"type": "noul", "instructions":
                 "Should this building be added to the city?"}})
         prob = ans.get("approve", {}).get("noul")
-        deputy_info["final"] = ans
+        S["deputy_info"]["final"] = ans
         report("סגן", "ok", f"אישור סופי {prob}")
         if prob is not None and prob < 0.6:
-            save_report({"headline": f"⏸️ הסגן לא אישר סופית ({prob:.0%}) — מחכה לראש העיר. האפליקציה בנויה, הבניין לא עלה.",
-                         "deputy": deputy_info, "spec": spec, "critic_score": critic_score})
-            return 3
+            halt(S, 3, f"⏸️ הסגן לא אישר סופית ({prob:.0%}) — מחכה לראש העיר. האפליקציה בנויה, הבניין לא עלה.")
     except Exception as e:
         report("סגן", "failed", f"אישור סופי נכשל: {str(e)[:150]} — ממשיכים")
 
-    # 8) Painter (optional, non-fatal)
-    poster = None
+def stage_painter(S):
+    spec, slug = S["spec"], S["slug"]
     try:
         code, d = http("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b",
             {"prompt": f"cute very low-poly pastel city poster for an app called {spec['name_he']}, "
@@ -226,54 +259,97 @@ Rules:
         b64 = (d.get("artifacts") or [{}])[0].get("base64")
         if code == 200 and b64:
             os.makedirs("assets", exist_ok=True)
-            poster = f"assets/{slug}.jpg"
-            open(poster, "wb").write(base64.b64decode(b64))
-            report("צייר", "ok", f"פוסטר {poster}")
+            S["poster"] = f"assets/{slug}.jpg"
+            open(S["poster"], "wb").write(base64.b64decode(b64))
+            report("צייר", "ok", f"פוסטר {S['poster']}")
         else:
             report("צייר", "failed", f"HTTP {code}: {str(d)[:150]}")
     except Exception as e:
         report("צייר", "failed", str(e)[:180])
 
-    # 9) Add building to city at a free plot
-    city = json.load(open("city.json"))
-    taken = {(b["x"], b["z"]) for b in city["buildings"]}
-    try:  # workers' houses ring around town hall: reserve nearby grid plots
-        for a in json.load(open("agents.json"))["agents"]:
-            hx, hz = a["house"]["x"], a["house"]["z"]
-            taken |= {(x, z) for x in range(-3, 4) for z in range(-3, 4)
-                      if (x - hx) ** 2 + (z - hz) ** 2 < 1.2}
-    except Exception:
-        pass
-    # app buildings go outside the workers' ring (radius ~2.3 plots)
-    candidates = [(x, z) for x in range(-3, 4) for z in range(-3, 4)
-                  if (x, z) not in taken]
-    candidates.sort(key=lambda p: (p[0] ** 2 + p[1] ** 2 < 7.3, p[0] ** 2 + p[1] ** 2))
-    plot = candidates[0]
-    city["buildings"] = [b for b in city["buildings"] if b["slug"] != slug]
-    city["buildings"].append({"slug": slug, "name": spec["name_he"], "x": plot[0], "z": plot[1],
-        "template": template, "color": color, "app": app_path, "date": str(date.today()),
-        "decision": TITLE.replace("[city]", "").strip(), "built_by": "מהנדס העיר (GLM)"})
-    json.dump(city, open("city.json", "w"), ensure_ascii=False, indent=2)
-
-    # 10) Journalist: newspaper entry (includes agent statuses)
+def stage_journalist(S):
+    spec = S["spec"]
+    decision_text = f"{TITLE}\n{BODY}".strip()
     try:
-        article = chat(SUPER, [{"role": "user", "content":
+        S["article"] = chat(SUPER, [{"role": "user", "content":
             f"אתה עיתונאי עיר הסוכנים. כתוב ידיעה קצרה ומשעשעת בעברית (3-4 משפטים) על פתיחת "
             f"האפליקציה {spec['name_he']} והבניין החדש בעיר. החלטת ראש העיר: {decision_text}"}],
             max_tokens=600, thinking_off=True).strip()
         report("עיתונאי", "ok", "ידיעה פורסמה")
     except Exception as e:
-        article = f"האפליקציה {spec['name_he']} נפתחה בעיר."
+        S["article"] = f"האפליקציה {spec['name_he']} נפתחה בעיר."
         report("עיתונאי", "failed", f"{str(e)[:150]} — פורסמה ידיעה קצרה")
-    news = json.load(open("news.json"))
-    news.append({"date": str(date.today()), "title": f"נפתח: {spec['name_he']}",
-                 "body": article, "agents": AGENTS, "poster": poster})
-    json.dump(news, open("news.json", "w"), ensure_ascii=False, indent=2)
 
-    save_report({"headline": f"🏛️ ההחלטה בוצעה: **{spec['name_he']}** עלתה לעיר.\n"
-                             f"עיר: https://ohad-apps.github.io/ai-city/ · אפליקציה: https://ohad-apps.github.io/ai-city/{app_path}",
-                 "deputy": deputy_info, "spec": spec, "critic_score": critic_score, "plot": plot})
-    return 0
+def stage_finalize(S):
+    """Always runs: publish building+news on success, report either way."""
+    spec, slug = S["spec"], S["slug"]
+    exit_code = 0
+    plot = None
+    if S["halt"]:
+        exit_code = S["halt"]["exit_code"]
+        headline = S["halt"]["headline"]
+    else:
+        app_path = f"apps/{slug}/index.html"
+        city = json.load(open("city.json"))
+        taken = {(b["x"], b["z"]) for b in city["buildings"]}
+        try:  # workers' houses ring around town hall: reserve nearby grid plots
+            for a in json.load(open("agents.json"))["agents"]:
+                hx, hz = a["house"]["x"], a["house"]["z"]
+                taken |= {(x, z) for x in range(-3, 4) for z in range(-3, 4)
+                          if (x - hx) ** 2 + (z - hz) ** 2 < 1.2}
+        except Exception:
+            pass
+        # app buildings go outside the workers' ring (radius ~2.3 plots)
+        candidates = [(x, z) for x in range(-3, 4) for z in range(-3, 4)
+                      if (x, z) not in taken]
+        candidates.sort(key=lambda p: (p[0] ** 2 + p[1] ** 2 < 7.3, p[0] ** 2 + p[1] ** 2))
+        plot = candidates[0]
+        city["buildings"] = [b for b in city["buildings"] if b["slug"] != slug]
+        city["buildings"].append({"slug": slug, "name": spec["name_he"], "x": plot[0], "z": plot[1],
+            "template": S["template"], "color": S["color"], "app": app_path, "date": str(date.today()),
+            "decision": TITLE.replace("[city]", "").strip(), "built_by": "מהנדס העיר (GLM)"})
+        json.dump(city, open("city.json", "w"), ensure_ascii=False, indent=2)
+        news = json.load(open("news.json"))
+        news.append({"date": str(date.today()), "title": f"נפתח: {spec['name_he']}",
+                     "body": S["article"], "agents": AGENTS, "poster": S["poster"]})
+        json.dump(news, open("news.json", "w"), ensure_ascii=False, indent=2)
+        headline = (f"🏛️ ההחלטה בוצעה: **{spec['name_he']}** עלתה לעיר.\n"
+                    f"עיר: https://ohad-apps.github.io/ai-city/ · אפליקציה: https://ohad-apps.github.io/ai-city/{app_path}")
+    save_report({"headline": headline, "deputy": S["deputy_info"], "spec": spec,
+                 "critic_score": S["critic_score"], "plot": plot})
+    if os.path.exists(STATE_FILE):
+        os.remove(STATE_FILE)
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as f:
+            f.write(f"exit_code={exit_code}\n")
+    print(f"[finalize] exit_code={exit_code}", flush=True)
+    return exit_code
+
+STAGE_FN = {"clerk": stage_clerk, "deputy": stage_deputy, "engineer": stage_engineer,
+            "architect": stage_architect, "critic": stage_critic,
+            "deputy-final": stage_deputy_final, "painter": stage_painter,
+            "journalist": stage_journalist, "finalize": stage_finalize}
+
+def run_stage(name):
+    S = load_state()
+    if name != "finalize" and S["halt"]:
+        print(f"[agent] {STAGE_AGENT.get(name, name)}: skipped — הצינור נעצר קודם ({S['halt']['headline'][:80]})", flush=True)
+        return 0
+    try:
+        result = STAGE_FN[name](S)
+    except Exception as e:  # unexpected crash: record visibly, halt, let finalize report
+        agent = STAGE_AGENT.get(name)
+        if agent:
+            report(agent, "failed", f"קריסה לא צפויה: {str(e)[:180]}")
+        if name == "finalize":
+            save_state(S)
+            raise
+        halt(S, 1, f"❌ שלב {name} קרס: {str(e)[:150]}")
+        result = 0
+    if name != "finalize":
+        save_state(S)
+    return result or 0
 
 def screenshot(app_path):
     from playwright.sync_api import sync_playwright
@@ -297,4 +373,20 @@ def is_blank(path):
     return var < 25
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print("usage: city_pipeline.py [stage]\nstages: " + ", ".join(STAGES) +
+              "\nno argument: run all stages in sequence")
+        sys.exit(0)
+    if len(sys.argv) > 1:
+        stage = sys.argv[1]
+        if stage not in STAGES:
+            print(f"unknown stage {stage!r}; stages: {', '.join(STAGES)}", file=sys.stderr)
+            sys.exit(2)
+        code = run_stage(stage)
+        # finalize reports the outcome via GITHUB_OUTPUT; the step itself
+        # must succeed or the commit/comment steps would be skipped.
+        sys.exit(0 if stage == "finalize" else code)
+    code = 0
+    for stage in STAGES:
+        code = run_stage(stage)
+    sys.exit(code)
