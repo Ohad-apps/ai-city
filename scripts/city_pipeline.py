@@ -23,6 +23,16 @@ ISSUE = os.environ.get("ISSUE_NUMBER", "0")
 TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
 GLM = "z-ai/glm-5.3-flash"
+# Engineer fallback chain (mayor order 2026-12-22): life-check ping in
+# order, first model that answers becomes engineer+architect+critic.
+ENGINEER_CHAIN = [
+    ("moonshotai/kimi-k3.1-pro", "Kimi K3.1 Pro", 1048576),
+    ("z-ai/glm-5.3-flash", "GLM-5.3 Flash", 1048576),
+    ("stepfun-ai/step-5-preview", "Step 5 Preview", 1048576),
+    ("minimaxai/minimax-m3.1-flash", "MiniMax M3.1 Flash", 262144),
+    ("thinkingmachines/inkling-2-small", "Inkling 2 Small", 1048576),
+]
+PING_IDLE = 60  # seconds with no streamed chunk on the ping = dead, next model
 SUPER = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 STATE_FILE = ".city_state.json"
 AGENTS = []  # {name,status,reason}; bound to state["agents"] on load
@@ -140,6 +150,8 @@ def save_report(extra):
         by_name = {}
         for a in AGENTS: by_name[a["name"]] = a  # last report per agent wins
         for ag in adata["agents"]:
+            if extra.get("engineer_model_name") and ag.get("id") in ("engineer", "architect", "critic"):
+                ag["model"] = extra["engineer_model_name"]
             short = ag["name"].split()[0]
             hit = by_name.get(ag["name"]) or by_name.get(short)
             if hit:
@@ -166,7 +178,9 @@ def load_state():
     else:
         S = {"agents": [], "deputy_info": {}, "spec": None, "slug": None,
              "template": "generic", "color": "#f2d8a7", "critic_score": None,
-             "poster": None, "article": None, "halt": None}
+             "poster": None, "article": None, "halt": None,
+             "engineer_model": None, "engineer_model_name": None,
+             "engineer_pings": []}
     AGENTS = S["agents"]
     return S
 
@@ -213,15 +227,34 @@ def stage_deputy(S):
 
 def stage_engineer(S):
     spec, slug = S["spec"], S["slug"]
-    # GLM probe (no fallback builder: failure stops the build, visibly)
-    try:
-        _, st = chat_stream(GLM, [{"role": "user", "content": "OK"}],
-                            max_tokens=1024, effort="high", label="probe")
-        report("מהנדס", "ok", f"GLM חי (טוקן ראשון {st['first_token_s']}שנ', {st['chunks']} chunks), מתחיל לבנות")
-    except Exception as e:
-        report("מהנדס", "failed", f"GLM לא עונה: {str(e)[:180]} — הבנייה נעצרת, אין גיבוי")
-        halt(S, 1, "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.")
+    # Life-check chain: ping each model in order; first alive builds.
+    chosen = None; ping_log = []
+    for model, name, ctx in ENGINEER_CHAIN:
+        # Step always reasons and takes no reasoning_effort knob.
+        effort = None if model.startswith("stepfun-ai/") else "high"
+        try:
+            _, st = chat_stream(model, [{"role": "user", "content": "hi"}],
+                                max_tokens=1024, effort=effort, idle=PING_IDLE,
+                                label=f"ping {name}")
+            print(f"[ping] ✓ {name} alive, first token {st['first_token_s']}s", flush=True)
+            ping_log.append({"model": model, "name": name, "alive": True,
+                             "first_token_s": st["first_token_s"]})
+            chosen = (model, name, ctx)
+            break
+        except Exception as e:
+            print(f"[ping] ✗ {name} dead: {str(e)[:160]}", flush=True)
+            ping_log.append({"model": model, "name": name, "alive": False,
+                             "error": str(e)[:160]})
+    S["engineer_pings"] = ping_log
+    summary = ", ".join(f"{p['name']} {'✓' if p['alive'] else '✗'}" for p in ping_log)
+    if not chosen:
+        report("מהנדס", "failed", f"life-check: {summary} — כל 5 המודלים לא עונים, הבנייה נעצרת")
+        halt(S, 1, "❌ אף מודל מהנדס לא עונה (נבדקו 5). הבנייה נעצרה.")
         return
+    model, name, ctx = chosen
+    S["engineer_model"] = model; S["engineer_model_name"] = name
+    report("מהנדס", "ok", f"life-check: {summary} — מהנדס: {name}, מתחיל לבנות")
+    orig_config = write_opencode_config(model, name, ctx)
     prompt = f"""You are the city engineer of AI City. Build ONE static web app.
 App name (Hebrew): {spec['name_he']}
 Spec: {spec['spec']}
@@ -236,15 +269,30 @@ Rules:
 - ANTI-LOOP: write code first, verify once, finish. Max 2 self-QA runs. Never write probe scripts.
 - Do not touch index.html, city.json, news.json, scripts/, .github/, opencode.json, CONSTITUTION.md."""
     t0 = time.time()
-    returncode, idle_killed = run_opencode_idle(prompt, idle=600)
+    try:
+        returncode, idle_killed = run_opencode_idle(prompt, idle=600)
+    finally:
+        open("opencode.json", "w").write(orig_config)  # per-run config, never committed
     app_path = f"apps/{slug}/index.html"
     if returncode != 0 or not os.path.exists(app_path):
         why = "אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר" if idle_killed else f"OpenCode exit {returncode}"
-        report("מהנדס", "failed", f"{why}, app exists={os.path.exists(app_path)}")
+        report("מהנדס", "failed", f"מהנדס {name}: {why}, app exists={os.path.exists(app_path)}")
         halt(S, 1, "❌ הבנייה נכשלה.")
         return
     AGENTS[-1] = {"name": "מהנדס", "status": "ok",
-                  "reason": f"בנה את {spec['name_he']} ב־{int(time.time()-t0)} שניות"}
+                  "reason": f"מהנדס {name} בנה את {spec['name_he']} ב־{int(time.time()-t0)} שניות (life-check: {summary})"}
+
+def write_opencode_config(model, name, ctx):
+    """Point OpenCode at the chosen chain model; returns original config
+    text so the caller can restore it (dynamic config is not committed)."""
+    orig = open("opencode.json").read()
+    cfg = json.loads(orig)
+    cfg["model"] = f"nvidia/{model}"
+    cfg["provider"]["nvidia"]["models"][model] = {
+        "name": name, "limit": {"context": ctx, "output": 16384}}
+    json.dump(cfg, open("opencode.json", "w"), ensure_ascii=False)
+    print(f"[engineer] opencode model -> nvidia/{model}", flush=True)
+    return orig
 
 def run_opencode_idle(prompt, idle=600):
     """Run OpenCode streaming its output live. No total time limit;
@@ -292,7 +340,7 @@ def stage_architect(S):
     if template not in ("house","tower","shop","station","lighthouse","library","airport","generic"):
         template = "generic"
     try:
-        out, _ = chat_stream(GLM, [{"role": "user", "content":
+        out, _ = chat_stream(S.get("engineer_model") or GLM, [{"role": "user", "content":
             f"אתה אדריכל עיר low-poly פסטלית. האפליקציה: {spec['name_he']} — {spec['spec']}\n"
             "בחר בניין מהקטלוג: house/tower/shop/station/lighthouse/library/airport/generic "
             "וצבע פסטלי אחד. החזר JSON בלבד: {\"template\":\"...\",\"color\":\"#rrggbb\",\"opinion\":\"חוות דעת קצרה בעברית\"}"}],
@@ -314,7 +362,7 @@ def stage_critic(S):
         if blank:
             raise RuntimeError(f"מסך ריק בצילום {blank}")
         img = base64.b64encode(open(shots[0], "rb").read()).decode()
-        out, _ = chat_stream(GLM, [{"role": "user", "content": [
+        out, _ = chat_stream(S.get("engineer_model") or GLM, [{"role": "user", "content": [
             {"type": "text", "text": f"אתה מבקר העיר. האפליקציה אמורה להיות: {spec['name_he']} — {spec['spec']}\n"
              "הסתכל בצילום והחזר JSON בלבד: {\"score\":1-10,\"verdict\":\"משפט בעברית\"}"},
             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img}"}}]}],
@@ -400,16 +448,20 @@ def stage_finalize(S):
         city["buildings"] = [b for b in city["buildings"] if b["slug"] != slug]
         city["buildings"].append({"slug": slug, "name": spec["name_he"], "x": plot[0], "z": plot[1],
             "template": S["template"], "color": S["color"], "app": app_path, "date": str(date.today()),
-            "decision": TITLE.replace("[city]", "").strip(), "built_by": "מהנדס העיר (GLM)"})
+            "decision": TITLE.replace("[city]", "").strip(), "built_by": f"מהנדס העיר ({S.get('engineer_model_name') or 'GLM'})"})
         json.dump(city, open("city.json", "w"), ensure_ascii=False, indent=2)
         news = json.load(open("news.json"))
         news.append({"date": str(date.today()), "title": f"נפתח: {spec['name_he']}",
-                     "body": S["article"], "agents": AGENTS, "poster": S["poster"]})
+                     "body": S["article"], "agents": AGENTS, "poster": S["poster"],
+                     "engineer_model": S.get("engineer_model_name")})
         json.dump(news, open("news.json", "w"), ensure_ascii=False, indent=2)
         headline = (f"🏛️ ההחלטה בוצעה: **{spec['name_he']}** עלתה לעיר.\n"
                     f"עיר: https://ohad-apps.github.io/ai-city/ · אפליקציה: https://ohad-apps.github.io/ai-city/{app_path}")
     save_report({"headline": headline, "deputy": S["deputy_info"], "spec": spec,
-                 "critic_score": S["critic_score"], "plot": plot})
+                 "critic_score": S["critic_score"], "plot": plot,
+                 "engineer_model": S.get("engineer_model"),
+                 "engineer_model_name": S.get("engineer_model_name"),
+                 "engineer_pings": S.get("engineer_pings", [])})
     if os.path.exists(STATE_FILE):
         os.remove(STATE_FILE)
     out = os.environ.get("GITHUB_OUTPUT")
