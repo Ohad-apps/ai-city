@@ -260,7 +260,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
   const b=o.userData.building;
   cTitle.textContent=b.name;
   cBody.textContent=`נבנה על ידי ${b.built_by||'תושבי העיר'} · ${b.date||''}${b.decision?` · החלטה: ${b.decision}`:''}`;
-  if(b.app){cLink.href=b.app;cLink.style.display='inline-block'}else cLink.style.display='none';
+  if(b.slug==='town-hall'){cBody.textContent='כל האפליקציות שבנו תושבי העיר';cLink.href='apps.html';cLink.textContent='לכל האפליקציות';cLink.style.display='inline-block'}
+  else if(b.app){cLink.href=b.app;cLink.textContent='פתחו את האפליקציה';cLink.style.display='inline-block'}
+  else cLink.style.display='none';
   card.style.display='block';
 });
 
