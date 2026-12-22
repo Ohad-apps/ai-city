@@ -347,21 +347,72 @@ Output contract (strict):
 FREE_APIS.md excerpt:
 {free_apis_excerpt(spec)}"""
 
+def partial_html(text):
+    """Return partial HTML document start if truncated, else None."""
+    if not text: return None
+    t = re.sub(r"^```(?:html)?\s*", "", text.strip(), flags=re.I)
+    m = re.search(r"<!DOCTYPE html.*", t, re.I | re.S) or re.search(r"<html[\s>].*", t, re.I | re.S)
+    if not m: return None
+    part = m.group(0)
+    if "</html>" in part.lower(): return None
+    return part
+
+def stitch(partial, continuation):
+    """Append continuation, removing duplicated overlap at the seam."""
+    cont = re.sub(r"^```(?:html)?\s*", "", continuation.strip(), flags=re.I)
+    cont = re.sub(r"\s*```$", "", cont)
+    # If model restarted document, prefer its complete version handled by caller;
+    # here strip any repeated tail: longest suffix of partial == prefix of cont.
+    max_ov = min(600, len(partial), len(cont))
+    for ov in range(max_ov, 4, -1):
+        if partial[-ov:] == cont[:ov]:
+            print(f"[engineer] stitch: removed {ov} chars duplicated overlap", flush=True)
+            return partial + cont[ov:]
+    return partial + cont
+
+def complete_html(model, name, out, label):
+    """Continuation loop: if truncated, continue exactly from cutoff (max 5)."""
+    html, err = extract_html(out)
+    if not err: return html, None
+    part = partial_html(out)
+    if not part: return None, err
+    for i in range(1, 6):
+        print(f"[engineer] truncated HTML ({len(part)} chars); continuation {i}/5", flush=True)
+        tail = part[-3000:]
+        prompt = ("You were writing ONE complete HTML document and your output was cut off. "
+                  "Continue EXACTLY from the cutoff point. Output ONLY the continuation, "
+                  "starting with the very next character. Do NOT repeat any previous code, "
+                  "do NOT restart, no markdown fences, no explanation. Finish the document "
+                  "with </html>.\n\nThe document so far ends with:\n" + tail)
+        cont = direct_html_call(model, name, prompt, f"{label} continuation {i}")
+        if not cont.strip():
+            print(f"[engineer] continuation {i} empty", flush=True); continue
+        # Model restarted with a complete doc: accept it.
+        h2, e2 = extract_html(cont)
+        if not e2:
+            print(f"[engineer] continuation {i} returned complete document", flush=True)
+            return h2, None
+        part = stitch(part, cont)
+        html, err = extract_html(part)
+        print(f"[engineer] after continuation {i}: {len(part)} chars, err={err}", flush=True)
+        if not err: return html, None
+    return None, f"still truncated after 5 continuations ({len(part)} chars)"
+
 def build_direct(S, model, name, prompt, label):
-    """Direct build + one repair call if the HTML is invalid. Writes file."""
+    """Direct build + continuation loop if truncated, one repair if invalid."""
     spec, slug = S["spec"], S["slug"]
     app_path = f"apps/{slug}/index.html"
     out = direct_html_call(model, name, prompt, label)
-    html, err = extract_html(out)
+    html, err = complete_html(model, name, out, label)
     if err:
         print(f"[engineer] invalid HTML ({err}); one repair call", flush=True)
         repair = (prompt + f"\n\nYour previous answer was invalid: {err}. "
                   "Return the COMPLETE corrected HTML document only, no fences, no explanation. "
                   f"Previous answer (may be truncated):\n{out[:12000]}")
         out = direct_html_call(model, name, repair, label + " repair")
-        html, err = extract_html(out)
+        html, err = complete_html(model, name, out, label + " repair")
         if err:
-            raise RuntimeError(f"invalid HTML after repair: {err}")
+            raise RuntimeError(f"invalid HTML after repair+continuations: {err}")
     os.makedirs(os.path.dirname(app_path), exist_ok=True)
     open(app_path, "w").write(html)
     print(f"[engineer] wrote {app_path} ({len(html)} chars)", flush=True)
