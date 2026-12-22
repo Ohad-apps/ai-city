@@ -158,17 +158,19 @@ function labelSprite(text,color){
   sp.userData.redraw(color);
   return sp;
 }
-// ---- live status: GitHub Actions run in progress => all agents working ----
+// ---- live status: only the agent whose workflow step is running works ----
 window.__liveRun=null;
+window.__liveAgent=null; // agent id (clerk/deputy/engineer/...) or null
 const agentViews=[];
 const DOT={working:'#f2c14e',failed:'#d94f3d',idle:'#5da85f'};
-function effStatus(a){return window.__liveRun?'working':(a.status||'idle')}
+function effStatus(a){return window.__liveAgent&&a.id===window.__liveAgent?'working':(a.status||'idle')}
 function refreshAgentViews(){
   for(const v of agentViews)v.label.userData.redraw(DOT[effStatus(v.a)]||DOT.idle);
 }
-window.__setLiveRun=run=>{
+window.__setLiveRun=(run,agentId)=>{
   const was=!!window.__liveRun;
   window.__liveRun=run;
+  window.__liveAgent=run?(agentId||null):null;
   refreshAgentViews();
   if(was&&!run)window.__refreshAgents&&window.__refreshAgents();
 };
@@ -283,30 +285,55 @@ document.getElementById('newsBtn').addEventListener('click', async () => {
 });
 </script>
 <script>
-// Live decision status from GitHub Actions (public API, ETag conditional requests).
+// Live decision status from GitHub Actions (public API, ETag conditional
+// requests). The pipeline is one workflow step per agent, so the jobs API
+// says exactly who is working right now; only that agent is marked.
 (function(){
   const bar=document.getElementById('liveBar');
   const URL_RUNS='https://api.github.com/repos/Ohad-apps/ai-city/actions/workflows/city.yml/runs?per_page=3';
-  let etag=null, run=null, backoffUntil=0;
+  const AGENT_HE={clerk:'הפקיד',deputy:'הסגן',engineer:'המהנדס',architect:'האדריכל',
+                  critic:'המבקר',painter:'הצייר',journalist:'העיתונאי',finalize:'סיום ופרסום'};
+  let etagRuns=null, etagJobs=null, run=null, stepId=null, backoffUntil=0;
   function render(){
     if(!run){bar.style.display='none';return}
     const mins=Math.max(0,Math.floor((Date.now()-new Date(run.run_started_at||run.created_at))/60000));
-    bar.innerHTML='🟡 החלטה בביצוע · '+mins+' דק׳ · <a href="'+run.html_url+'" target="_blank" rel="noopener">לוג חי</a>';
+    const who=stepId&&AGENT_HE[stepId]?(stepId==='finalize'?AGENT_HE[stepId]:AGENT_HE[stepId]+' עובד עכשיו')
+              :(run.status==='queued'?'החלטה מחכה בתור':'החלטה בביצוע');
+    bar.innerHTML='🟡 '+who+' · '+mins+' דק׳ · <a href="'+run.html_url+'" target="_blank" rel="noopener">לוג חי</a>';
     bar.style.display='block';
+  }
+  async function gh(url,etag){
+    const headers={'Accept':'application/vnd.github+json'};
+    if(etag)headers['If-None-Match']=etag;
+    const r=await fetch(url,{headers});
+    if(r.status===403||r.status===429){backoffUntil=Date.now()+5*60000;console.warn('GitHub API rate limit, backing off')}
+    return r;
   }
   async function poll(){
     if(document.hidden||Date.now()<backoffUntil)return;
     try{
-      const headers={'Accept':'application/vnd.github+json'};
-      if(etag)headers['If-None-Match']=etag;
-      const r=await fetch(URL_RUNS,{headers});
-      if(r.status===304){render();return}
-      if(r.status===403||r.status===429){backoffUntil=Date.now()+5*60000;console.warn('GitHub API rate limit, backing off');return}
-      if(!r.ok)return;
-      etag=r.headers.get('ETag');
-      const data=await r.json();
-      run=(data.workflow_runs||[]).find(x=>x.status==='in_progress'||x.status==='queued')||null;
-      if(window.__setLiveRun)window.__setLiveRun(run);
+      const r=await gh(URL_RUNS,etagRuns);
+      if(r.status===304){/* run unchanged; still refresh the current step below */}
+      else if(r.ok){
+        etagRuns=r.headers.get('ETag');
+        const data=await r.json();
+        run=(data.workflow_runs||[]).find(x=>x.status==='in_progress'||x.status==='queued')||null;
+        if(!run){stepId=null;etagJobs=null}
+      } else return;
+      if(run&&run.status==='in_progress'){
+        const jr=await gh('https://api.github.com/repos/Ohad-apps/ai-city/actions/runs/'+run.id+'/jobs',etagJobs);
+        if(jr.ok){
+          etagJobs=jr.headers.get('ETag');
+          const jobs=await jr.json();
+          stepId=null;
+          for(const job of jobs.jobs||[]){
+            const step=(job.steps||[]).find(s=>s.status==='in_progress');
+            if(step){const m=/\((\w+)\)\s*$/.exec(step.name||'');stepId=m?m[1]:null;break}
+          }
+        }
+        // 304 on jobs: step unchanged, keep stepId
+      }
+      if(window.__setLiveRun)window.__setLiveRun(run,stepId==='finalize'?null:stepId);
       render();
     }catch(e){console.warn('live poll failed',e)}
   }
