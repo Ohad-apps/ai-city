@@ -62,14 +62,19 @@ def chat(model, messages, max_tokens=4000, effort=None, thinking_off=False, time
     p = {"model": model, "messages": messages, "max_tokens": max_tokens, "stream": False}
     if effort: p["reasoning_effort"] = effort
     if thinking_off: p["chat_template_kwargs"] = {"enable_thinking": False}
-    code, d = http(f"{API}/chat/completions", p, timeout)
-    if code != 200:
+    for attempt in range(3):
+        code, d = http(f"{API}/chat/completions", p, timeout)
+        if code == 200:
+            break
+        if code in (429, 500, 502, 503, 504) and attempt < 2:
+            print(f"[retry] {model} HTTP {code}, retry {attempt+2}/3 in {5*(attempt+1)}s", flush=True)
+            time.sleep(5 * (attempt + 1)); continue
         raise RuntimeError(f"HTTP {code}: {str(d)[:300]}")
     return d["choices"][0]["message"]["content"]
 
 GLM_IDLE = 120  # seconds without any streamed chunk = model not thinking/writing
 
-def chat_stream(model, messages, max_tokens=4000, effort=None, idle=GLM_IDLE, label="GLM"):
+def chat_stream(model, messages, max_tokens=4000, effort=None, idle=GLM_IDLE, label="GLM", early_exit=False):
     """Streaming chat with idle timeout only, no total time limit.
 
     The socket timeout applies per read, so as long as chunks keep
@@ -96,6 +101,8 @@ def chat_stream(model, messages, max_tokens=4000, effort=None, idle=GLM_IDLE, la
                 if first is None:
                     first = now - t0
                     print(f"[stream] {label}: first token after {first:.1f}s", flush=True)
+                    if early_exit:
+                        break
                 elif now - last_log >= 30:
                     last_log = now
                     print(f"[stream] {label}: thinking/writing, {chunks} chunks, {int(now-t0)}s", flush=True)
@@ -179,7 +186,7 @@ def load_state():
         S = {"agents": [], "deputy_info": {}, "spec": None, "slug": None,
              "template": "generic", "color": "#f2d8a7", "critic_score": None,
              "poster": None, "article": None, "halt": None,
-             "engineer_model": None, "engineer_model_name": None,
+             "engineer_model": None, "engineer_model_name": None, "model_url": None,
              "engineer_pings": []}
     AGENTS = S["agents"]
     return S
@@ -235,7 +242,7 @@ def stage_engineer(S):
         try:
             _, st = chat_stream(model, [{"role": "user", "content": "hi"}],
                                 max_tokens=1024, effort=effort, idle=PING_IDLE,
-                                label=f"ping {name}")
+                                label=f"ping {name}", early_exit=True)
             print(f"[ping] ✓ {name} alive, first token {st['first_token_s']}s", flush=True)
             ping_log.append({"model": model, "name": name, "alive": True,
                              "first_token_s": st["first_token_s"]})
@@ -253,7 +260,7 @@ def stage_engineer(S):
         return
     model, name, ctx = chosen
     S["engineer_model"] = model; S["engineer_model_name"] = name
-    report("מהנדס", "ok", f"life-check: {summary} — מהנדס: {name}, מתחיל לבנות")
+    print(f"[agent] מהנדס: life-check {summary} — {name} מתחיל לבנות", flush=True)
     orig_config = write_opencode_config(model, name, ctx)
     prompt = f"""You are the city engineer of AI City. Build ONE static web app.
 App name (Hebrew): {spec['name_he']}
@@ -266,7 +273,10 @@ Rules:
 - For live data, read FREE_APIS.md in repo root and use a keyless API from it (e.g. Open-Meteo for weather). Never invent data presented as real.
 - If 3D models are needed, use the polyfork MCP tools (free models only, load from CDN URL,
   credit line "3D models: Polyfork (polyfork.dev)"); graceful fallback if CDN fails.
-- ANTI-LOOP: write code first, verify once, finish. Max 2 self-QA runs. Never write probe scripts.
+- ANTI-LOOP: your FIRST tool call must create apps/{slug}/index.html with a complete working
+  first version. Do not explore the repo first (FREE_APIS.md is already summarized above if
+  relevant; at most one quick grep). Then improve in place, verify once, finish.
+  Max 2 self-QA runs. Never write probe scripts.
 - Do not touch index.html, city.json, news.json, scripts/, .github/, opencode.json, CONSTITUTION.md."""
     t0 = time.time()
     try:
@@ -279,8 +289,8 @@ Rules:
         report("מהנדס", "failed", f"מהנדס {name}: {why}, app exists={os.path.exists(app_path)}")
         halt(S, 1, "❌ הבנייה נכשלה.")
         return
-    AGENTS[-1] = {"name": "מהנדס", "status": "ok",
-                  "reason": f"מהנדס {name} בנה את {spec['name_he']} ב־{int(time.time()-t0)} שניות (life-check: {summary})"}
+    report("מהנדס", "ok",
+           f"מהנדס {name} בנה את {spec['name_he']} ב־{int(time.time()-t0)} שניות (life-check: {summary})")
 
 def write_opencode_config(model, name, ctx):
     """Point OpenCode at the chosen chain model; returns original config
@@ -334,8 +344,30 @@ def run_opencode_idle(prompt, idle=600):
     return proc.returncode, False
 
 
+def mayor_model_url():
+    m = re.search(r"polyfork\.dev/(?:asset/([a-z0-9-]+)|cdn/([a-z0-9-]+)\.glb)", BODY)
+    if not m:
+        return None
+    slug = m.group(1) or m.group(2)
+    return f"https://polyfork.dev/cdn/{slug}.glb"
+
 def stage_architect(S):
     spec = S["spec"]
+    url = mayor_model_url()
+    if url:
+        try:
+            req = urllib.request.Request(url, method="HEAD")
+            with urllib.request.urlopen(req, timeout=30) as r:
+                ok = r.status == 200
+        except Exception as e:
+            ok = False
+            print(f"[architect] mayor model HEAD failed: {e}", flush=True)
+        if ok:
+            S["model_url"] = url
+            report("אדריכל", "ok", f"מודל ראש העיר מ־Polyfork: {url} (נבדק, נטען)")
+            S["template"] = spec.get("building", "generic")
+            return
+        report("אדריכל", "failed", f"מודל ראש העיר {url} לא נטען — בוחר מהקטלוג")
     template = spec.get("building", "generic")
     if template not in ("house","tower","shop","station","lighthouse","library","airport","generic"):
         template = "generic"
@@ -379,12 +411,14 @@ def stage_critic(S):
 def stage_deputy_final(S):
     spec = S["spec"]
     try:
-        ans = deputy(f"נבנתה האפליקציה {spec['name_he']}. ציון מבקר: {S['critic_score']}/10. "
+        ctx = (f"הבנייה נעצרה: {S['halt']['headline'][:200]}" if S["halt"]
+               else f"נבנתה האפליקציה {spec['name_he']}. ציון מבקר: {S['critic_score']}/10.")
+        ans = deputy(ctx + " " +
                      f"סטטוס סוכנים: {json.dumps(AGENTS, ensure_ascii=False)[:800]}",
-            "האם להוסיף את הבניין הזה לעיר?")
+            "האם להוסיף את הבניין הזה לעיר, או אם הבנייה נעצרה — האם נכון לעצור ולהסלים לראש העיר?")
         S["deputy_info"]["final"] = ans
         report("סגן", "ok", f"אישור סופי {ans['approve']} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]}")
-        if not ans["approve"] or ans["confidence"] < 0.6:
+        if not S["halt"] and (not ans["approve"] or ans["confidence"] < 0.6):
             halt(S, 3, f"⏸️ הסגן לא אישר סופית (אישור {ans['approve']}, ביטחון {ans['confidence']:.0%}) — מחכה לראש העיר. האפליקציה בנויה, הבניין לא עלה.")
     except Exception as e:
         report("סגן", "failed", f"אישור סופי נכשל: {str(e)[:150]} — ממשיכים")
@@ -412,13 +446,17 @@ def stage_journalist(S):
     spec = S["spec"]
     decision_text = f"{TITLE}\n{BODY}".strip()
     try:
+        angle = (f"על כך שהבנייה של {spec['name_he']} נתקעה היום ({S['halt']['headline'][:160]}) "
+                 "והעיר מחכה לראש העיר" if S["halt"] else
+                 f"על פתיחת האפליקציה {spec['name_he']} והבניין החדש בעיר")
         S["article"] = chat(SUPER, [{"role": "user", "content":
-            f"אתה עיתונאי עיר הסוכנים. כתוב ידיעה קצרה ומשעשעת בעברית (3-4 משפטים) על פתיחת "
-            f"האפליקציה {spec['name_he']} והבניין החדש בעיר. החלטת ראש העיר: {decision_text}"}],
+            f"אתה עיתונאי עיר הסוכנים. כתוב ידיעה קצרה ומשעשעת בעברית (3-4 משפטים) {angle}. "
+            f"החלטת ראש העיר: {decision_text}"}],
             max_tokens=600, thinking_off=True).strip()
         report("עיתונאי", "ok", "ידיעה פורסמה")
     except Exception as e:
-        S["article"] = f"האפליקציה {spec['name_he']} נפתחה בעיר."
+        S["article"] = (f"הבנייה של {spec['name_he']} נתקעה היום. העיר מחכה לראש העיר."
+                        if S["halt"] else f"האפליקציה {spec['name_he']} נפתחה בעיר.")
         report("עיתונאי", "failed", f"{str(e)[:150]} — פורסמה ידיעה קצרה")
 
 def stage_finalize(S):
@@ -429,6 +467,13 @@ def stage_finalize(S):
     if S["halt"]:
         exit_code = S["halt"]["exit_code"]
         headline = S["halt"]["headline"]
+        if S.get("article"):
+            news = json.load(open("news.json"))
+            news.append({"date": str(date.today()),
+                         "title": f"ההחלטה נתקעה: {spec['name_he']}",
+                         "body": S["article"], "agents": AGENTS, "poster": S["poster"],
+                         "engineer_model": S.get("engineer_model_name")})
+            json.dump(news, open("news.json", "w"), ensure_ascii=False, indent=2)
     else:
         app_path = f"apps/{slug}/index.html"
         city = json.load(open("city.json"))
@@ -448,7 +493,8 @@ def stage_finalize(S):
         city["buildings"] = [b for b in city["buildings"] if b["slug"] != slug]
         city["buildings"].append({"slug": slug, "name": spec["name_he"], "x": plot[0], "z": plot[1],
             "template": S["template"], "color": S["color"], "app": app_path, "date": str(date.today()),
-            "decision": TITLE.replace("[city]", "").strip(), "built_by": f"מהנדס העיר ({S.get('engineer_model_name') or 'GLM'})"})
+            "decision": TITLE.replace("[city]", "").strip(), "built_by": f"מהנדס העיר ({S.get('engineer_model_name') or 'GLM'})",
+            **({"model_url": S["model_url"], "scale_target": 5.2} if S.get("model_url") else {})})
         json.dump(city, open("city.json", "w"), ensure_ascii=False, indent=2)
         news = json.load(open("news.json"))
         news.append({"date": str(date.today()), "title": f"נפתח: {spec['name_he']}",
@@ -478,7 +524,7 @@ STAGE_FN = {"clerk": stage_clerk, "deputy": stage_deputy, "engineer": stage_engi
 
 def run_stage(name):
     S = load_state()
-    if name != "finalize" and S["halt"]:
+    if name not in ("finalize", "painter", "journalist", "deputy-final") and S["halt"]:
         print(f"[agent] {STAGE_AGENT.get(name, name)}: skipped — הצינור נעצר קודם ({S['halt']['headline'][:80]})", flush=True)
         return 0
     try:
