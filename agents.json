@@ -20,7 +20,7 @@
       "id": "engineer",
       "name": "מהנדס העיר",
       "role": "מהנדס העיר",
-      "model": "GLM-5.3 Flash",
+      "model": "שרשרת 5 מודלים (life-check)",
       "color": "#f2784b",
       "house": {
         "x": 2.243,
@@ -36,7 +36,7 @@
       "id": "architect",
       "name": "אדריכל",
       "role": "אדריכל",
-      "model": "GLM-5.3 Flash",
+      "model": "שרשרת 5 מודלים (life-check)",
       "color": "#7fb6d9",
       "house": {
         "x": 1.796,
@@ -52,7 +52,7 @@
       "id": "critic",
       "name": "מבקר העיר",
       "role": "מבקר העיר",
-      "model": "GLM-5.3 Flash (ראייה)",
+      "model": "שרשרת 5 מודלים (life-check)",
       "color": "#b39ddb",
       "house": {
         "x": -0.003,
