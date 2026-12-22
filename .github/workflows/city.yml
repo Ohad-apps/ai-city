@@ -21,6 +21,11 @@ jobs:
        contains(join(github.event.issue.labels.*.name, ','), 'decision'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,19 +43,40 @@ jobs:
           playwright install-deps chromium
           curl -fsSL https://opencode.ai/install | bash
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
-      - name: Run city pipeline
-        id: pipeline
-        env:
-          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
-        run: |
-          set +e
-          python3 scripts/city_pipeline.py
-          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+      # One step per agent: the jobs/steps API then shows exactly who is
+      # working right now, and the city front-end marks only that agent.
+      # A fatal stage records the halt in .city_state.json and exits 0;
+      # later agent steps visibly skip, finalize reports the real outcome.
+      - name: פקיד (clerk)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py clerk
+      - name: סגן (deputy)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py deputy
+      - name: מהנדס (engineer)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py engineer
+      - name: אדריכל (architect)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py architect
+      - name: מבקר (critic)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py critic
+      - name: סגן (deputy)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py deputy-final
+      - name: צייר (painter)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py painter
+      - name: עיתונאי (journalist)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py journalist
+      - name: סיום ופרסום (finalize)
+        id: finalize
+        if: ${{ !cancelled() }}
+        run: python3 scripts/city_pipeline.py finalize
       - name: Commit city changes
-        if: steps.pipeline.outputs.exit_code == '0'
+        if: steps.finalize.outputs.exit_code == '0'
         run: |
           git config user.name "ai-city"
           git config user.email "ai-city@users.noreply.github.com"
@@ -61,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Commit report only
-        if: steps.pipeline.outputs.exit_code != '0'
+        if: steps.finalize.outputs.exit_code != '0'
         run: |
           git config user.name "ai-city"
           git config user.email "ai-city@users.noreply.github.com"
@@ -72,6 +98,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Comment status table on issue
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -80,6 +107,6 @@ jobs:
           else
             gh issue comment "${{ github.event.issue.number }}" --body "❌ הצינור נפל לפני דיווח. לוג: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
-          if [ "${{ steps.pipeline.outputs.exit_code }}" = "0" ]; then
+          if [ "${{ steps.finalize.outputs.exit_code }}" = "0" ]; then
             gh issue close "${{ github.event.issue.number }}"
           fi
