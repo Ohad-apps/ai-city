@@ -11,9 +11,9 @@
         "z": -2.071
       },
       "status": "failed",
-      "task": "HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — ממשיכים בחלוקה רגילה",
+      "task": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה",
       "last_status": "failed",
-      "last_reason": "HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — ממשיכים בחלוקה רגילה",
+      "last_reason": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה",
       "last_active": "2026-12-22"
     },
     {
@@ -107,9 +107,9 @@
         "z": -2.073
       },
       "status": "idle",
-      "task": "מפרט: מזג אוויר ישראל",
+      "task": "מפרט: מזג האוויר בישראל",
       "last_status": "ok",
-      "last_reason": "מפרט: מזג אוויר ישראל",
+      "last_reason": "מפרט: מזג האוויר בישראל",
       "last_active": "2026-12-22"
     }
   ]

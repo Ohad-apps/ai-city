@@ -1,0 +1,31 @@
+{
+  "issue": "7",
+  "date": "2026-12-22",
+  "agents": [
+    {
+      "name": "פקיד",
+      "status": "ok",
+      "reason": "מפרט: מזג האוויר בישראל"
+    },
+    {
+      "name": "סגן",
+      "status": "failed",
+      "reason": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה"
+    },
+    {
+      "name": "מהנדס",
+      "status": "failed",
+      "reason": "GLM לא עונה: no input for 120s or stream error after 0 chunks (120s): TimeoutError: The read operation timed out — הבנייה נעצרת, אין גיבוי"
+    }
+  ],
+  "headline": "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.",
+  "deputy": {},
+  "spec": {
+    "slug": "israel-weather-app",
+    "name_he": "מזג האוויר בישראל",
+    "spec": "אפליקציית ווב סטטית one-page בעברית, מותאמת למובייל (אייפון תחילה) עם עיצוב רספונסיבי. תכלול חיפוש לפי עיר בישראל, הצגת טמפרטורה נוכחית, מהירות וכיוון רוח, לחות יחסית, ותחזית שעתית ל-24 שעות ותחזית יומית ל-7 ימים קדימה. יכלול מפה אינטראקטיבית של ישראל עם סימני תחנות מדידה, שליפה של נתונים ממזג האוויר הממשלתי (IMD) או API חילופי, מצב אופליין בסיסי tramite service worker, ועיצוב נקי עם צבעי שמיים וכפתורי פעולה גדולים למגע. הבניין Physically מותאם למודל תחנת מזג האוויר Polyfork שצוין.",
+    "building": "station"
+  },
+  "critic_score": null,
+  "plot": null
+}
