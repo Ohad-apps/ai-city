@@ -3,6 +3,15 @@ name: City Decision
 on:
   issues:
     types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue to resume (from engineer, clerk/deputy not rerun)"
+        required: true
+      mayor_override:
+        description: "Override deputy veto by mayor order"
+        type: boolean
+        default: true
 
 concurrency:
   group: ai-city
@@ -16,15 +25,18 @@ permissions:
 jobs:
   decision:
     if: >-
-      github.event.issue.user.login == 'ohadiyy' &&
-      (startsWith(github.event.issue.title, '[city]') ||
-       contains(join(github.event.issue.labels.*.name, ','), 'decision'))
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.user.login == 'ohadiyy' &&
+       (startsWith(github.event.issue.title, '[city]') ||
+        contains(join(github.event.issue.labels.*.name, ','), 'decision')))
     runs-on: ubuntu-latest
     env:
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
       ISSUE_TITLE: ${{ github.event.issue.title }}
       ISSUE_BODY: ${{ github.event.issue.body }}
+      RESUME: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+      MAYOR_OVERRIDE: ${{ inputs.mayor_override && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,6 +53,17 @@ jobs:
       # working right now, and the city front-end marks only that agent.
       # A fatal stage records the halt in .city_state.json and exits 0;
       # later agent steps visibly skip, finalize reports the real outcome.
+      - name: טעינת issue לחידוש (resume load)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/${{ inputs.issue_number }}" > /tmp/issue.json
+          author=$(jq -r .user.login /tmp/issue.json)
+          if [ "$author" != "ohadiyy" ]; then echo "author $author not authorized"; exit 1; fi
+          { echo "ISSUE_TITLE=$(jq -r .title /tmp/issue.json)"
+            echo "ISSUE_BODY<<EOF_BODY"; jq -r .body /tmp/issue.json; echo "EOF_BODY"
+          } >> "$GITHUB_ENV"
       - name: פקיד (clerk)
         if: ${{ !cancelled() }}
         run: python3 scripts/city_pipeline.py clerk
@@ -75,7 +98,7 @@ jobs:
           git config user.name "ai-city"
           git config user.email "ai-city@users.noreply.github.com"
           git add -A
-          git commit -m "City decision #${{ github.event.issue.number }}" || echo "nothing to commit"
+          git commit -m "City decision #${{ github.event.issue.number || inputs.issue_number }}" || echo "nothing to commit"
           git push
           gh workflow run pages.yml || true
         env:
@@ -86,7 +109,7 @@ jobs:
           git config user.name "ai-city"
           git config user.email "ai-city@users.noreply.github.com"
           git add reports/ agents.json news.json assets/ 2>/dev/null || true
-          git commit -m "Decision report #${{ github.event.issue.number }}" || echo "nothing to commit"
+          git commit -m "Decision report #${{ github.event.issue.number || inputs.issue_number }}" || echo "nothing to commit"
           git push || true
           gh workflow run pages.yml || true
         env:
@@ -97,10 +120,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f /tmp/comment.md ]; then
-            gh issue comment "${{ github.event.issue.number }}" --body-file /tmp/comment.md
+            gh issue comment "${{ github.event.issue.number || inputs.issue_number }}" --body-file /tmp/comment.md
           else
-            gh issue comment "${{ github.event.issue.number }}" --body "❌ הצינור נפל לפני דיווח. לוג: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            gh issue comment "${{ github.event.issue.number || inputs.issue_number }}" --body "❌ הצינור נפל לפני דיווח. לוג: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
           if [ "${{ steps.finalize.outputs.exit_code }}" = "0" ]; then
-            gh issue close "${{ github.event.issue.number }}"
+            gh issue close "${{ github.event.issue.number || inputs.issue_number }}"
           fi
