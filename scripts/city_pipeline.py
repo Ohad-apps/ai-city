@@ -470,7 +470,7 @@ def stage_architect(S):
     url = mayor_model_url()
     if url:
         try:
-            req = urllib.request.Request(url, method="HEAD")
+            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "ai-city-architect/1.0"})  # Polyfork 403s the default urllib UA
             with urllib.request.urlopen(req, timeout=30) as r:
                 ok = r.status == 200
         except Exception as e:
@@ -600,6 +600,74 @@ def stage_journalist(S):
                         if S["halt"] else f"האפליקציה {spec['name_he']} נפתחה בעיר.")
         report("עיתונאי", "failed", f"{str(e)[:150]} — פורסמה ידיעה קצרה")
 
+# ---- apps index page (town hall -> apps.html) ----
+def write_apps_page(new_entry=None):
+    """Maintain apps.json registry and regenerate apps.html listing every
+    app under apps/. Called on every successful build so new apps appear
+    automatically; apps found on disk but missing from the registry are
+    added with their <title> as the name."""
+    import html as _html
+    registry = []
+    if os.path.exists("apps.json"):
+        try: registry = json.load(open("apps.json"))
+        except Exception: registry = []
+    by_slug = {a["slug"]: a for a in registry}
+    if new_entry:
+        by_slug[new_entry["slug"]] = {**by_slug.get(new_entry["slug"], {}), **new_entry}
+    if os.path.isdir("apps"):
+        for slug in sorted(os.listdir("apps")):
+            path = f"apps/{slug}/index.html"
+            if not os.path.isfile(path) or slug in by_slug:
+                continue
+            title = slug
+            try:
+                m = re.search(r"<title>(.*?)</title>", open(path, encoding="utf-8", errors="ignore").read(), re.S)
+                if m: title = _html.unescape(m.group(1)).strip() or slug
+            except Exception: pass
+            poster = f"assets/{slug}.jpg"
+            by_slug[slug] = {"slug": slug, "name": title, "app": path,
+                             "poster": poster if os.path.exists(poster) else None}
+    apps = sorted(by_slug.values(), key=lambda a: (a.get("date") or "", a["slug"]), reverse=True)
+    json.dump(apps, open("apps.json", "w"), ensure_ascii=False, indent=2)
+    cards = []
+    for a in apps:
+        poster = (f'<img src="{_html.escape(a["poster"])}" alt="">'
+                  if a.get("poster") and os.path.exists(a["poster"]) else "")
+        meta = " · ".join(x for x in [a.get("date"), a.get("built_by")] if x)
+        cards.append(f'<a class="app" href="{_html.escape(a["app"])}">{poster}'
+                     f'<span class="name">{_html.escape(a["name"])}</span>'
+                     + (f'<span class="meta">{_html.escape(meta)}</span>' if meta else "") + "</a>")
+    page = """<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>אפליקציות העיר</title>
+<style>
+  *{box-sizing:border-box;margin:0;font-family:-apple-system,"Segoe UI",Heebo,sans-serif}
+  body{background:#bfe3f2;color:#23404f;padding:18px 16px 40px}
+  h1{font-size:26px;margin-bottom:4px}
+  .sub{color:#4a6572;margin-bottom:18px}
+  .app{display:block;background:#fffdf6;border-radius:18px;padding:16px 18px;margin-bottom:14px;
+       box-shadow:0 8px 30px #23404f22;text-decoration:none;color:#23404f}
+  .app img{display:block;width:100%;border-radius:12px;margin-bottom:12px}
+  .app .name{display:block;font-size:20px;font-weight:700}
+  .app .meta{display:block;color:#4a6572;font-size:14px;margin-top:4px}
+  .back{display:inline-block;margin-top:6px;background:#f2784b;color:#fff;text-decoration:none;
+        padding:10px 22px;border-radius:12px;font-weight:700}
+</style>
+</head>
+<body>
+<h1>🏛️ אפליקציות העיר</h1>
+<p class="sub">כל האפליקציות שבנו תושבי עיר הסוכנים</p>
+""" + "\n".join(cards) + """
+<a class="back" href="./">חזרה לעיר</a>
+</body>
+</html>
+"""
+    open("apps.html", "w").write(page)
+    print(f"[apps] apps.html regenerated with {len(apps)} app(s)", flush=True)
+
 def stage_finalize(S):
     """Always runs: publish building+news on success, report either way."""
     spec, slug = S["spec"], S["slug"]
@@ -637,6 +705,10 @@ def stage_finalize(S):
             "decision": TITLE.replace("[city]", "").strip(), "built_by": f"מהנדס העיר ({S.get('engineer_model_name') or 'GLM'})",
             **({"model_url": S["model_url"], "scale_target": 5.2} if S.get("model_url") else {})})
         json.dump(city, open("city.json", "w"), ensure_ascii=False, indent=2)
+        write_apps_page({"slug": slug, "name": spec["name_he"], "app": app_path,
+                         "date": str(date.today()),
+                         "built_by": f"מהנדס העיר ({S.get('engineer_model_name') or 'GLM'})",
+                         "poster": S.get("poster")})
         news = json.load(open("news.json"))
         news.append({"date": str(date.today()), "title": f"נפתח: {spec['name_he']}",
                      "body": S["article"], "agents": AGENTS, "poster": S["poster"],
