@@ -11,9 +11,9 @@
         "z": -2.071
       },
       "status": "idle",
-      "task": "אישור True ביטחון 95% — מדובר באפליקציית ווב סטטית פשוטה (SPA/PWA) ללא צורך בבק-אנד או במסד נתונים. השימוש ב-API ציבורי חינמ | פיתוח פשוט (simple): אפיון ועיצוב UI בעברית, חיבור API Open-Meteo, פיתוח מסכי תח",
+      "task": "אישור סופי False ביטחון 95% — הבנייה נכשלה — המהנדס לא הגיב (app exists=False). ללא בניין פועל אין מקום לאשר צירוף לעיר. יש להסלים",
       "last_status": "ok",
-      "last_reason": "אישור True ביטחון 95% — מדובר באפליקציית ווב סטטית פשוטה (SPA/PWA) ללא צורך בבק-אנד או במסד נתונים. השימוש ב-API ציבורי חינמ | פיתוח פשוט (simple): אפיון ועיצוב UI בעברית, חיבור API Open-Meteo, פיתוח מסכי תח",
+      "last_reason": "אישור סופי False ביטחון 95% — הבנייה נכשלה — המהנדס לא הגיב (app exists=False). ללא בניין פועל אין מקום לאשר צירוף לעיר. יש להסלים",
       "last_active": "2026-12-22"
     },
     {
@@ -75,10 +75,10 @@
         "z": 1.432
       },
       "status": "idle",
-      "task": "מחכה להחלטה ראשונה",
-      "last_status": null,
-      "last_reason": "",
-      "last_active": null
+      "task": "פוסטר assets/weather-israel.jpg",
+      "last_status": "ok",
+      "last_reason": "פוסטר assets/weather-israel.jpg",
+      "last_active": "2026-12-22"
     },
     {
       "id": "journalist",
@@ -91,10 +91,10 @@
         "z": -0.514
       },
       "status": "idle",
-      "task": "מחכה להחלטה ראשונה",
-      "last_status": null,
-      "last_reason": "",
-      "last_active": null
+      "task": "ידיעה פורסמה",
+      "last_status": "ok",
+      "last_reason": "ידיעה פורסמה",
+      "last_active": "2026-12-22"
     },
     {
       "id": "clerk",
@@ -107,9 +107,9 @@
         "z": -2.073
       },
       "status": "idle",
-      "task": "מפרט: מזג האוויר בישראל",
+      "task": "מפרט: מזג אוויר ישראל",
       "last_status": "ok",
-      "last_reason": "מפרט: מזג האוויר בישראל",
+      "last_reason": "מפרט: מזג אוויר ישראל",
       "last_active": "2026-12-22"
     }
   ]

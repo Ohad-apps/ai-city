@@ -1,0 +1,91 @@
+{
+  "issue": "11",
+  "date": "2026-12-22",
+  "agents": [
+    {
+      "name": "פקיד",
+      "status": "ok",
+      "reason": "מפרט: מזג אוויר ישראל"
+    },
+    {
+      "name": "סגן",
+      "status": "ok",
+      "reason": "אישור True ביטחון 90% — מדובר באפליקציית ווב סטטית פשוטה יחסית המבוססת על API חיצוני למזג אוויר ומפה מוטמעת, ללא צורך בבק-אנ | פיתוח: medium, עיצוב: simple, תפעול: simple"
+    },
+    {
+      "name": "מהנדס",
+      "status": "failed",
+      "reason": "מהנדס Inkling 2 Small: אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר, app exists=False"
+    },
+    {
+      "name": "סגן",
+      "status": "ok",
+      "reason": "אישור סופי False ביטחון 95% — הבנייה נכשלה — המהנדס לא הגיב (app exists=False). ללא בניין פועל אין מקום לאשר צירוף לעיר. יש להסלים"
+    },
+    {
+      "name": "צייר",
+      "status": "ok",
+      "reason": "פוסטר assets/weather-israel.jpg"
+    },
+    {
+      "name": "עיתונאי",
+      "status": "ok",
+      "reason": "ידיעה פורסמה"
+    }
+  ],
+  "headline": "❌ הבנייה נכשלה.",
+  "deputy": {
+    "approve": true,
+    "confidence": 0.9,
+    "allocation": "פיתוח: medium, עיצוב: simple, תפעול: simple",
+    "reason_he": "מדובר באפליקציית ווב סטטית פשוטה יחסית המבוססת על API חיצוני למזג אוויר ומפה מוטמעת, ללא צורך בבק-אנד מורכב או בסיסי נתונים. הבנייה עם מודל Polyfork מוסיפה ערך ויזואלי ייחודי למיזם העירוני, והדרישות ניתנות למימוש מלא כ-PWA מותאם iOS בעברית.",
+    "final": {
+      "approve": false,
+      "confidence": 0.95,
+      "allocation": "simple",
+      "reason_he": "הבנייה נכשלה — המהנדס לא הגיב (app exists=False). ללא בניין פועל אין מקום לאשר צירוף לעיר. יש להסלים לראש העיר לצורך בדיקת תשתית הפיתוח וחידוש הבנייה."
+    }
+  },
+  "spec": {
+    "slug": "weather-israel",
+    "name_he": "מזג אוויר ישראל",
+    "spec": "אפליקציית ווב סטטית one-page בעברית, מובייל פרייס לאייפון (PWA מותאם מסך מלא). הצגת מזג אוויר לפי עיר בישראל בזמן אמת: טמפרטורה, רוח, לחות, תחזית שעתית ל-24 שעות ותחזית יומית ל-7 ימים, עם מפה אינטראקטיבית. ממשק במגע (touch-friendly), ניווט בין ערים, חיפוש עיר, ועיצוב נקי המותאם לדפדפן Safari ב-iOS",
+    "building": "station"
+  },
+  "critic_score": null,
+  "plot": null,
+  "engineer_model": "thinkingmachines/inkling-2-small",
+  "engineer_model_name": "Inkling 2 Small",
+  "engineer_pings": [
+    {
+      "model": "moonshotai/kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "z-ai/glm-5.3-flash",
+      "name": "GLM-5.3 Flash",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "stepfun-ai/step-5-preview",
+      "name": "Step 5 Preview",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "name": "MiniMax M3.1 Flash",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "thinkingmachines/inkling-2-small",
+      "name": "Inkling 2 Small",
+      "alive": true,
+      "first_token_s": 7.1
+    }
+  ]
+}
