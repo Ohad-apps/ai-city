@@ -1,0 +1,75 @@
+{
+  "issue": "8",
+  "date": "2026-12-22",
+  "agents": [
+    {
+      "name": "פקיד",
+      "status": "ok",
+      "reason": "מפרט: מזג האוויר בישראל"
+    },
+    {
+      "name": "סגן",
+      "status": "ok",
+      "reason": "אישור True ביטחון 95% — מדובר באפליקציית ווב סטטית פשוטה (SPA/PWA) ללא צורך בבק-אנד או במסד נתונים. השימוש ב-API ציבורי חינמ | פיתוח פשוט (simple): אפיון ועיצוב UI בעברית, חיבור API Open-Meteo, פיתוח מסכי תח"
+    },
+    {
+      "name": "מהנדס",
+      "status": "ok",
+      "reason": "life-check: Kimi K3.1 Pro ✗, GLM-5.3 Flash ✗, Step 5 Preview ✗, MiniMax M3.1 Flash ✗, Inkling 2 Small ✓ — מהנדס: Inkling 2 Small, מתחיל לבנות"
+    },
+    {
+      "name": "מהנדס",
+      "status": "failed",
+      "reason": "מהנדס Inkling 2 Small: אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר, app exists=False"
+    }
+  ],
+  "headline": "❌ הבנייה נכשלה.",
+  "deputy": {
+    "approve": true,
+    "confidence": 0.95,
+    "allocation": "פיתוח פשוט (simple): אפיון ועיצוב UI בעברית, חיבור API Open-Meteo, פיתוח מסכי תחזית נוכחית, שעתית ויומית, מפת ישראל אינטראקטיבית, localStorage לעיר מועדפת, הגדרת PWA ל-iOS, בדיקות responsive ופריסה.",
+    "reason_he": "מדובר באפליקציית ווב סטטית פשוטה (SPA/PWA) ללא צורך בבק-אנד או במסד נתונים. השימוש ב-API ציבורי חינמי ובאחסון סטטי הופך את המיזם לישים, זול ובטוח יחסית, עם ערך מידי לתושבים בעיר הסוכנים."
+  },
+  "spec": {
+    "slug": "weather-israel",
+    "name_he": "מזג האוויר בישראל",
+    "spec": "אפליקציית ווב סטטית אחת (PWA) בשפה העברית, מותאמת לאייפון (iOS-first) עם עיצוב רספונסיבי למסך צר. כוללת חיפוש לפי עיר בישראל, הצגת טמפרטורה נוכחית, מהירות וכיוון רוח, אחוזי לחות, תחזית שעתית ל-24 שעות ותחזית יומית ל-7 ימים, מפת מזג אוויר אינטראקטיבית של ישראל ושמירת עיר מועדפת ב-localStorage. הנתונים יישאבו מ-API של מזג אוויר ציבורי (כגון Open-Meteo).",
+    "building": "station"
+  },
+  "critic_score": null,
+  "plot": null,
+  "engineer_model": "thinkingmachines/inkling-2-small",
+  "engineer_model_name": "Inkling 2 Small",
+  "engineer_pings": [
+    {
+      "model": "moonshotai/kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "z-ai/glm-5.3-flash",
+      "name": "GLM-5.3 Flash",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "stepfun-ai/step-5-preview",
+      "name": "Step 5 Preview",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "name": "MiniMax M3.1 Flash",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "thinkingmachines/inkling-2-small",
+      "name": "Inkling 2 Small",
+      "alive": true,
+      "first_token_s": 37.7
+    }
+  ]
+}

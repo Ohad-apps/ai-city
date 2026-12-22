@@ -10,33 +10,33 @@
         "x": 1.0,
         "z": -2.071
       },
-      "status": "failed",
-      "task": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה",
-      "last_status": "failed",
-      "last_reason": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה",
+      "status": "idle",
+      "task": "אישור True ביטחון 95% — מדובר באפליקציית ווב סטטית פשוטה (SPA/PWA) ללא צורך בבק-אנד או במסד נתונים. השימוש ב-API ציבורי חינמ | פיתוח פשוט (simple): אפיון ועיצוב UI בעברית, חיבור API Open-Meteo, פיתוח מסכי תח",
+      "last_status": "ok",
+      "last_reason": "אישור True ביטחון 95% — מדובר באפליקציית ווב סטטית פשוטה (SPA/PWA) ללא צורך בבק-אנד או במסד נתונים. השימוש ב-API ציבורי חינמ | פיתוח פשוט (simple): אפיון ועיצוב UI בעברית, חיבור API Open-Meteo, פיתוח מסכי תח",
       "last_active": "2026-12-22"
     },
     {
       "id": "engineer",
       "name": "מהנדס העיר",
       "role": "מהנדס העיר",
-      "model": "שרשרת 5 מודלים (life-check)",
+      "model": "Inkling 2 Small",
       "color": "#f2784b",
       "house": {
         "x": 2.243,
         "z": -0.509
       },
       "status": "failed",
-      "task": "GLM לא עונה: no input for 120s or stream error after 0 chunks (120s): TimeoutError: The read operation timed out — הבנייה נעצרת, אין גיבוי",
+      "task": "מהנדס Inkling 2 Small: אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר, app exists=False",
       "last_status": "failed",
-      "last_reason": "GLM לא עונה: no input for 120s or stream error after 0 chunks (120s): TimeoutError: The read operation timed out — הבנייה נעצרת, אין גיבוי",
+      "last_reason": "מהנדס Inkling 2 Small: אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר, app exists=False",
       "last_active": "2026-12-22"
     },
     {
       "id": "architect",
       "name": "אדריכל",
       "role": "אדריכל",
-      "model": "שרשרת 5 מודלים (life-check)",
+      "model": "Inkling 2 Small",
       "color": "#7fb6d9",
       "house": {
         "x": 1.796,
@@ -52,7 +52,7 @@
       "id": "critic",
       "name": "מבקר העיר",
       "role": "מבקר העיר",
-      "model": "שרשרת 5 מודלים (life-check)",
+      "model": "Inkling 2 Small",
       "color": "#b39ddb",
       "house": {
         "x": -0.003,
