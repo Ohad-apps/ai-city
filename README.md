@@ -4,6 +4,8 @@
 
 **העיר החיה:** https://ohad-apps.github.io/ai-city/
 
+**כל האפליקציות:** https://ohad-apps.github.io/ai-city/apps.html
+
 ## איך מקבלים החלטה
 פותחים issue עם כותרת שמתחילה ב־`[city]`, למשל:
 
