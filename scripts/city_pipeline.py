@@ -22,6 +22,12 @@ API = "https://integrate.api.nvidia.com/v1"
 ISSUE = os.environ.get("ISSUE_NUMBER", "0")
 TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
+# Mayor override: [mayor-override] marker in title/body (author gate in the
+# workflow already restricts decisions to ohadiyy), or MAYOR_OVERRIDE=1 env
+# on a workflow_dispatch resume. Deputy veto is recorded, then overridden.
+MAYOR_OVERRIDE = (os.environ.get("MAYOR_OVERRIDE") == "1"
+                  or "[mayor-override]" in TITLE or "[mayor-override]" in BODY)
+RESUME = os.environ.get("RESUME") == "1"  # resume from engineer, no clerk/deputy rerun
 GLM = "z-ai/glm-5.3-flash"
 # Engineer fallback chain (mayor order 2026-12-22): life-check ping in
 # order, first model that answers becomes engineer+architect+critic.
@@ -227,6 +233,21 @@ def halt(S, exit_code, headline):
 
 # ---- stages ----
 def stage_clerk(S):
+    if RESUME:
+        # Resume after a halt (e.g. deputy veto overridden by the mayor):
+        # reuse the persisted spec, do not call the clerk model again.
+        try:
+            rep = json.load(open(f"reports/{ISSUE}.json"))
+            spec = rep["spec"]
+            S["deputy_info"] = rep.get("deputy") or {}
+        except Exception:
+            slug = re.sub(r"[^a-z0-9]+", "-", TITLE.lower()).strip("-")[:40] or f"app-{ISSUE}"
+            spec = {"slug": slug, "name_he": TITLE.replace("[city]", "").strip(),
+                    "spec": f"{TITLE}\n{BODY}".strip(), "building": "generic"}
+        S["spec"] = spec
+        S["slug"] = re.sub(r"[^a-z0-9-]", "", spec["slug"].lower())[:40]
+        report("פקיד", "skipped", f"חידוש מהדוח — מפרט קיים ({spec['name_he']}), הפקיד לא רץ שוב")
+        return
     decision_text = f"{TITLE}\n{BODY}".strip()
     try:
         out = chat(SUPER, [{"role": "user", "content":
@@ -249,6 +270,13 @@ def stage_clerk(S):
 
 def stage_deputy(S):
     spec = S["spec"]
+    if RESUME and MAYOR_OVERRIDE:
+        veto = S.get("deputy_info") or {}
+        S["deputy_info"] = {**veto, "overridden_by_mayor": True}
+        report("סגן", "skipped",
+               f"וטו הסגן (אישור {veto.get('approve')}, ביטחון {veto.get('confidence', 0):.0%}) "
+               "נעקף בהוראת ראש העיר — הסגן לא רץ שוב, הבנייה ממשיכה")
+        return
     decision_text = f"{TITLE}\n{BODY}".strip()
     try:
         ans = deputy(f"החלטת ראש העיר: {decision_text}\nמפרט: {spec['spec']}",
@@ -256,7 +284,11 @@ def stage_deputy(S):
         S["deputy_info"] = ans
         report("סגן", "ok", f"אישור {ans['approve']} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]} | {ans.get('allocation','')[:80]}")
         if not ans["approve"] or ans["confidence"] < 0.6:
-            halt(S, 3, f"⏸️ הסגן לא אישר בביטחון מספיק (אישור {ans['approve']}, ביטחון {ans['confidence']:.0%}) — מחכה להכרעת ראש העיר. לא נבנה כלום.")
+            if MAYOR_OVERRIDE:
+                S["deputy_info"] = {**ans, "overridden_by_mayor": True}
+                report("סגן", "skipped", "וטו הסגן נעקף בהוראת ראש העיר ([mayor-override]) — הבנייה ממשיכה")
+            else:
+                halt(S, 3, f"⏸️ הסגן לא אישר בביטחון מספיק (אישור {ans['approve']}, ביטחון {ans['confidence']:.0%}) — מחכה להכרעת ראש העיר. לא נבנה כלום. לעקיפה: [mayor-override] בכותרת/גוף ה־issue.")
     except Exception as e:
         report("סגן", "failed", f"{str(e)[:180]} — ממשיכים בחלוקה רגילה")
 
@@ -551,6 +583,11 @@ def stage_critic(S):
 
 def stage_deputy_final(S):
     spec = S["spec"]
+    if MAYOR_OVERRIDE:
+        S["deputy_info"] = {**(S.get("deputy_info") or {}), "overridden_by_mayor": True,
+                            "final": {"approve": True, "overridden_by_mayor": True}}
+        report("סגן", "skipped", "אישור סופי: וטו נעקף בהוראת ראש העיר — הסגן לא מטיל וטו נוסף")
+        return
     try:
         ctx = (f"הבנייה נעצרה: {S['halt']['headline'][:200]}" if S["halt"]
                else f"נבנתה האפליקציה {spec['name_he']}. ציון מבקר: {S['critic_score']}/10.")
