@@ -4,7 +4,7 @@
       "id": "deputy",
       "name": "סגן ראש העיר",
       "role": "סגן ראש העיר",
-      "model": "Nemotron 3.5 Decision",
+      "model": "Nemotron 3.5 Super",
       "color": "#f2c14e",
       "house": {
         "x": 1.0,
