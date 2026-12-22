@@ -85,9 +85,9 @@ def chat_stream(model, messages, max_tokens=4000, effort=None, idle=GLM_IDLE, la
     """
     p = {"model": model, "messages": messages, "max_tokens": max_tokens, "stream": True}
     if effort: p["reasoning_effort"] = effort
-    # Inkling returns reasoning in delta.reasoning; make sure it is included.
-    if model.startswith("thinkingmachines/"):
-        p["include_reasoning"] = True
+    # NOTE: do NOT send include_reasoning to Inkling: verified 2026-12-22
+    # it triggers HTTP 422 content-safety rejection. Without it, reasoning
+    # streams fine in delta.reasoning_content (first chunk ~34s, high effort).
     req = urllib.request.Request(f"{API}/chat/completions",
         data=json.dumps(p).encode(),
         headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json",
@@ -456,7 +456,7 @@ def stage_painter(S):
     try:
         code, d = http("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b",
             {"prompt": f"cute very low-poly pastel city poster for an app called {spec['name_he']}, "
-                       "flat colors, no text", "mode": "base", "cfg_scale": 1.0,
+                       "flat colors, no text", "cfg_scale": 1.0,
              "width": 768, "height": 768, "steps": 4}, timeout=120)
         print(f"[agent] צייר HTTP {code}", flush=True)
         b64 = (d.get("artifacts") or [{}])[0].get("base64")
