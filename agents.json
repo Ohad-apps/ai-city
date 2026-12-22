@@ -11,9 +11,9 @@
         "z": -2.071
       },
       "status": "idle",
-      "task": "אישור סופי False ביטחון 95% — הבנייה נכשלה — המהנדס לא הגיב (app exists=False). ללא בניין פועל אין מקום לאשר צירוף לעיר. יש להסלים",
+      "task": "אישור סופי True ביטחון 95% — מדובר באפליקציית ווב סטטית פשוטה ופונקציונלית, ניתנת לאחסון זול ותפעול ותחזוקה קלים. נכון לאשר את הב",
       "last_status": "ok",
-      "last_reason": "אישור סופי False ביטחון 95% — הבנייה נכשלה — המהנדס לא הגיב (app exists=False). ללא בניין פועל אין מקום לאשר צירוף לעיר. יש להסלים",
+      "last_reason": "אישור סופי True ביטחון 95% — מדובר באפליקציית ווב סטטית פשוטה ופונקציונלית, ניתנת לאחסון זול ותפעול ותחזוקה קלים. נכון לאשר את הב",
       "last_active": "2026-12-22"
     },
     {
@@ -27,9 +27,9 @@
         "z": -0.509
       },
       "status": "failed",
-      "task": "מהנדס Inkling 2 Small: אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר, app exists=False",
+      "task": "מהנדס Inkling 2 Small (ישיר): invalid HTML after repair: no complete <html>...</html> document (truncated?)",
       "last_status": "failed",
-      "last_reason": "מהנדס Inkling 2 Small: אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר, app exists=False",
+      "last_reason": "מהנדס Inkling 2 Small (ישיר): invalid HTML after repair: no complete <html>...</html> document (truncated?)",
       "last_active": "2026-12-22"
     },
     {
@@ -75,9 +75,9 @@
         "z": 1.432
       },
       "status": "idle",
-      "task": "פוסטר assets/weather-israel.jpg",
+      "task": "פוסטר assets/weather-forecast-israel.jpg",
       "last_status": "ok",
-      "last_reason": "פוסטר assets/weather-israel.jpg",
+      "last_reason": "פוסטר assets/weather-forecast-israel.jpg",
       "last_active": "2026-12-22"
     },
     {
