@@ -20,7 +20,6 @@ jobs:
       (startsWith(github.event.issue.title, '[city]') ||
        contains(join(github.event.issue.labels.*.name, ','), 'decision'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     env:
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
