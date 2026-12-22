@@ -1,0 +1,41 @@
+name: Warzone Data
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: warzone-data
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch and merge military aircraft
+        run: python3 scripts/warzone_data.py
+      - name: Commit data and deploy
+        run: |
+          git config user.name "ai-city"
+          git config user.email "ai-city@users.noreply.github.com"
+          git add apps/warzone-live-map/data.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "no data change"
+          else
+            git commit -m "Warzone data update"
+            git push
+            gh workflow run pages.yml || true
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
