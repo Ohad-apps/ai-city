@@ -14,7 +14,7 @@ A fatal stage records the halt in state and still exits 0 so later steps
 run (and visibly skip); finalize writes the real exit code to
 GITHUB_OUTPUT: 0 built, 3 escalated to mayor, 1 failed.
 Running with no stage argument runs all stages in sequence (local use)."""
-import base64, json, os, re, subprocess, sys, time, urllib.request, urllib.error
+import base64, json, os, queue, re, signal, subprocess, sys, threading, time, urllib.request, urllib.error
 from datetime import date
 
 KEY = os.environ.get("NVIDIA_API_KEY", "")
@@ -57,6 +57,57 @@ def chat(model, messages, max_tokens=4000, effort=None, thinking_off=False, time
     if code != 200:
         raise RuntimeError(f"HTTP {code}: {str(d)[:300]}")
     return d["choices"][0]["message"]["content"]
+
+GLM_IDLE = 120  # seconds without any streamed chunk = model not thinking/writing
+
+def chat_stream(model, messages, max_tokens=4000, effort=None, idle=GLM_IDLE, label="GLM"):
+    """Streaming chat with idle timeout only, no total time limit.
+
+    The socket timeout applies per read, so as long as chunks keep
+    arriving (reasoning or content) the call may run indefinitely.
+    Fails only on HTTP error or `idle` seconds with no chunk at all.
+    Returns (content, stats)."""
+    p = {"model": model, "messages": messages, "max_tokens": max_tokens, "stream": True}
+    if effort: p["reasoning_effort"] = effort
+    req = urllib.request.Request(f"{API}/chat/completions",
+        data=json.dumps(p).encode(),
+        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
+    t0 = time.time(); first = None; chunks = 0; parts = []; last_log = t0
+    try:
+        with urllib.request.urlopen(req, timeout=idle) as r:
+            for raw in r:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                chunks += 1
+                now = time.time()
+                if first is None:
+                    first = now - t0
+                    print(f"[stream] {label}: first token after {first:.1f}s", flush=True)
+                elif now - last_log >= 30:
+                    last_log = now
+                    print(f"[stream] {label}: thinking/writing, {chunks} chunks, {int(now-t0)}s", flush=True)
+                try:
+                    delta = json.loads(data)["choices"][0].get("delta", {})
+                except Exception:
+                    continue
+                if delta.get("content"):
+                    parts.append(delta["content"])
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8','replace')[:300]}")
+    except Exception as e:
+        raise RuntimeError(f"no input for {idle}s or stream error after {chunks} chunks "
+                           f"({int(time.time()-t0)}s): {type(e).__name__}: {e}")
+    stats = {"first_token_s": round(first, 1) if first is not None else None,
+             "chunks": chunks, "total_s": int(time.time() - t0)}
+    print(f"[stream] {label}: done {stats}", flush=True)
+    if chunks == 0:
+        raise RuntimeError(f"stream ended with no chunks ({stats['total_s']}s)")
+    return "".join(parts), stats
+
 
 def jparse(text):
     m = re.search(r"\{.*\}", text, re.S)
@@ -160,8 +211,9 @@ def stage_engineer(S):
     spec, slug = S["spec"], S["slug"]
     # GLM probe (no fallback builder: failure stops the build, visibly)
     try:
-        chat(GLM, [{"role": "user", "content": "OK"}], max_tokens=256, effort="low", timeout=120)
-        report("מהנדס", "ok", "GLM עונה, מתחיל לבנות")
+        _, st = chat_stream(GLM, [{"role": "user", "content": "OK"}],
+                            max_tokens=1024, effort="high", label="probe")
+        report("מהנדס", "ok", f"GLM חי (טוקן ראשון {st['first_token_s']}שנ', {st['chunks']} chunks), מתחיל לבנות")
     except Exception as e:
         report("מהנדס", "failed", f"GLM לא עונה: {str(e)[:180]} — הבנייה נעצרת, אין גיבוי")
         halt(S, 1, "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.")
@@ -180,16 +232,55 @@ Rules:
 - ANTI-LOOP: write code first, verify once, finish. Max 2 self-QA runs. Never write probe scripts.
 - Do not touch index.html, city.json, news.json, scripts/, .github/, opencode.json, CONSTITUTION.md."""
     t0 = time.time()
-    r = subprocess.run(["opencode", "run", "--auto", prompt],
-                       capture_output=True, text=True, timeout=2400)
-    print(r.stdout[-4000:]); print(r.stderr[-2000:], file=sys.stderr)
+    returncode, idle_killed = run_opencode_idle(prompt, idle=600)
     app_path = f"apps/{slug}/index.html"
-    if r.returncode != 0 or not os.path.exists(app_path):
-        report("מהנדס", "failed", f"OpenCode exit {r.returncode}, app exists={os.path.exists(app_path)}")
+    if returncode != 0 or not os.path.exists(app_path):
+        why = "אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר" if idle_killed else f"OpenCode exit {returncode}"
+        report("מהנדס", "failed", f"{why}, app exists={os.path.exists(app_path)}")
         halt(S, 1, "❌ הבנייה נכשלה.")
         return
     AGENTS[-1] = {"name": "מהנדס", "status": "ok",
                   "reason": f"בנה את {spec['name_he']} ב־{int(time.time()-t0)} שניות"}
+
+def run_opencode_idle(prompt, idle=600):
+    """Run OpenCode streaming its output live. No total time limit;
+    kill only after `idle` seconds with no output at all."""
+    proc = subprocess.Popen(["opencode", "run", "--auto", prompt],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        bufsize=1, start_new_session=True)
+    q = queue.Queue()
+    def reader():
+        for line in proc.stdout:
+            q.put(line)
+        q.put(None)
+    threading.Thread(target=reader, daemon=True).start()
+    last = time.time(); t0 = last; last_log = last
+    while True:
+        try:
+            line = q.get(timeout=min(5, max(0.2, idle / 4)))
+        except queue.Empty:
+            line = ""
+        now = time.time()
+        if line is None:
+            break
+        if line:
+            last = now
+            print(line, end="", flush=True)
+        elif now - last_log >= 60:
+            last_log = now
+            print(f"[engineer] waiting, no output for {int(now-last)}s "
+                  f"(idle limit {idle}s, total {int(now-t0)}s)", flush=True)
+        if now - last > idle:
+            print(f"[engineer] idle {idle}s with no output — killing", flush=True)
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except Exception:
+                proc.kill()
+            proc.wait()
+            return proc.returncode, True
+    proc.wait()
+    return proc.returncode, False
+
 
 def stage_architect(S):
     spec = S["spec"]
@@ -197,11 +288,11 @@ def stage_architect(S):
     if template not in ("house","tower","shop","station","lighthouse","library","airport","generic"):
         template = "generic"
     try:
-        out = chat(GLM, [{"role": "user", "content":
+        out, _ = chat_stream(GLM, [{"role": "user", "content":
             f"אתה אדריכל עיר low-poly פסטלית. האפליקציה: {spec['name_he']} — {spec['spec']}\n"
             "בחר בניין מהקטלוג: house/tower/shop/station/lighthouse/library/airport/generic "
             "וצבע פסטלי אחד. החזר JSON בלבד: {\"template\":\"...\",\"color\":\"#rrggbb\",\"opinion\":\"חוות דעת קצרה בעברית\"}"}],
-            max_tokens=1000, effort="low")
+            max_tokens=1000, effort="low", label="architect")
         arch = jparse(out)
         template = arch.get("template", template); S["color"] = arch.get("color", "#f2d8a7")
         report("אדריכל", "ok", f"{template} {S['color']} — {arch.get('opinion','')[:120]}")
@@ -219,11 +310,11 @@ def stage_critic(S):
         if blank:
             raise RuntimeError(f"מסך ריק בצילום {blank}")
         img = base64.b64encode(open(shots[0], "rb").read()).decode()
-        out = chat(GLM, [{"role": "user", "content": [
+        out, _ = chat_stream(GLM, [{"role": "user", "content": [
             {"type": "text", "text": f"אתה מבקר העיר. האפליקציה אמורה להיות: {spec['name_he']} — {spec['spec']}\n"
              "הסתכל בצילום והחזר JSON בלבד: {\"score\":1-10,\"verdict\":\"משפט בעברית\"}"},
             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img}"}}]}],
-            max_tokens=1000, effort="low")
+            max_tokens=1000, effort="low", label="critic")
         crit = jparse(out); S["critic_score"] = crit.get("score")
         report("מבקר", "ok", f"ציון {S['critic_score']}/10 — {crit.get('verdict','')[:120]}")
         if S["critic_score"] is not None and S["critic_score"] < 4:
