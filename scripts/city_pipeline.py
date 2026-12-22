@@ -24,7 +24,6 @@ TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
 GLM = "z-ai/glm-5.3-flash"
 SUPER = "nvidia/nemotron-3.5-super-vl-120b-a12b"
-DECISION = "nvidia/nemotron-3.5-decision-8b"
 STATE_FILE = ".city_state.json"
 AGENTS = []  # {name,status,reason}; bound to state["agents"] on load
 
@@ -113,14 +112,25 @@ def jparse(text):
     m = re.search(r"\{.*\}", text, re.S)
     return json.loads(m.group(0)) if m else {}
 
-def deputy(state, questions):
-    """Nemotron Decision via /v1/systemone. Returns answers dict or raises."""
-    code, d = http(f"{API}/systemone",
-        {"model": DECISION, "state": state, "questions": questions}, timeout=60)
-    print(f"[agent] סגן HTTP {code}: {str(d)[:400]}", flush=True)
-    if code != 200:
-        raise RuntimeError(f"HTTP {code}: {str(d)[:300]}")
-    return d.get("answers", {})
+def deputy(context, question):
+    """Deputy = Nemotron 3.5 Super VL, thinking off (low).
+
+    Replaced Nemotron Decision 2026-12-22 (DEGRADED on NVIDIA).
+    Returns {approve, confidence, allocation, reason_he} or raises."""
+    out = chat(SUPER, [{"role": "user", "content":
+        "אתה סגן ראש העיר של עיר הסוכנים. " + question + "\n" + context +
+        "\nהחזר JSON בלבד, בלי טקסט נוסף: "
+        "{\"approve\":true/false,\"confidence\":0.0-1.0,"
+        "\"allocation\":\"חלוקת עבודה קצרה ומורכבות (simple/medium/complex)\","
+        "\"reason_he\":\"נימוק קצר בעברית\"}"}],
+        max_tokens=600, thinking_off=True, timeout=120)
+    ans = jparse(out)
+    if "approve" not in ans or "confidence" not in ans:
+        raise RuntimeError(f"deputy bad JSON: {out[:200]}")
+    ans["approve"] = bool(ans["approve"])
+    ans["confidence"] = max(0.0, min(1.0, float(ans["confidence"])))
+    print(f"[agent] סגן: {json.dumps(ans, ensure_ascii=False)[:400]}", flush=True)
+    return ans
 
 def save_report(extra):
     os.makedirs("reports", exist_ok=True)
@@ -192,18 +202,12 @@ def stage_deputy(S):
     spec = S["spec"]
     decision_text = f"{TITLE}\n{BODY}".strip()
     try:
-        ans = deputy(f"Mayor decision: {decision_text}\nSpec: {spec['spec']}", {
-            "approve": {"type": "noul", "instructions":
-                "Should the city build this app? It must be a safe, feasible static web app."},
-            "complexity": {"type": "choice", "instructions": "How complex is this build?",
-                "criteria": {"simple": "single screen, simple logic",
-                             "medium": "several features or game logic",
-                             "complex": "3D, physics, or heavy state"}}})
+        ans = deputy(f"החלטת ראש העיר: {decision_text}\nמפרט: {spec['spec']}",
+            "האם העיר צריכה לבנות את האפליקציה הזו? היא חייבת להיות אפליקציית ווב סטטית בטוחה וישימה.")
         S["deputy_info"] = ans
-        prob = ans.get("approve", {}).get("noul")
-        report("סגן", "ok", f"אישור {prob}, מורכבות {ans.get('complexity',{}).get('choice')}")
-        if prob is not None and prob < 0.6:
-            halt(S, 3, f"⏸️ הסגן לא בטוח (הסתברות אישור {prob:.0%}) — מחכה להכרעת ראש העיר. לא נבנה כלום.")
+        report("סגן", "ok", f"אישור {ans['approve']} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]} | {ans.get('allocation','')[:80]}")
+        if not ans["approve"] or ans["confidence"] < 0.6:
+            halt(S, 3, f"⏸️ הסגן לא אישר בביטחון מספיק (אישור {ans['approve']}, ביטחון {ans['confidence']:.0%}) — מחכה להכרעת ראש העיר. לא נבנה כלום.")
     except Exception as e:
         report("סגן", "failed", f"{str(e)[:180]} — ממשיכים בחלוקה רגילה")
 
@@ -327,15 +331,13 @@ def stage_critic(S):
 def stage_deputy_final(S):
     spec = S["spec"]
     try:
-        ans = deputy(f"Built app {spec['name_he']}. Critic score: {S['critic_score']}. "
-                     f"Agents: {json.dumps(AGENTS, ensure_ascii=False)}", {
-            "approve": {"type": "noul", "instructions":
-                "Should this building be added to the city?"}})
-        prob = ans.get("approve", {}).get("noul")
+        ans = deputy(f"נבנתה האפליקציה {spec['name_he']}. ציון מבקר: {S['critic_score']}/10. "
+                     f"סטטוס סוכנים: {json.dumps(AGENTS, ensure_ascii=False)[:800]}",
+            "האם להוסיף את הבניין הזה לעיר?")
         S["deputy_info"]["final"] = ans
-        report("סגן", "ok", f"אישור סופי {prob}")
-        if prob is not None and prob < 0.6:
-            halt(S, 3, f"⏸️ הסגן לא אישר סופית ({prob:.0%}) — מחכה לראש העיר. האפליקציה בנויה, הבניין לא עלה.")
+        report("סגן", "ok", f"אישור סופי {ans['approve']} ביטחון {ans['confidence']:.0%} — {ans.get('reason_he','')[:100]}")
+        if not ans["approve"] or ans["confidence"] < 0.6:
+            halt(S, 3, f"⏸️ הסגן לא אישר סופית (אישור {ans['approve']}, ביטחון {ans['confidence']:.0%}) — מחכה לראש העיר. האפליקציה בנויה, הבניין לא עלה.")
     except Exception as e:
         report("סגן", "failed", f"אישור סופי נכשל: {str(e)[:150]} — ממשיכים")
 
