@@ -1,0 +1,31 @@
+{
+  "issue": "5",
+  "date": "2026-12-22",
+  "agents": [
+    {
+      "name": "פקיד",
+      "status": "ok",
+      "reason": "מפרט: מזג אוויר ישראל"
+    },
+    {
+      "name": "סגן",
+      "status": "failed",
+      "reason": "HTTP 400: {'error': '{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id \\'087edc46-5f29-4a26-ad76-d9fd1a5746d7\\': DEGRADED function cannot be invoked\"}'} — ממשיכים בחלוקה רגילה"
+    },
+    {
+      "name": "מהנדס",
+      "status": "failed",
+      "reason": "GLM לא עונה: HTTP 0: {'error': 'TimeoutError: The read operation timed out'} — הבנייה נעצרת, אין גיבוי"
+    }
+  ],
+  "headline": "❌ המהנדס (GLM) לא עונה. הבנייה נעצרה.",
+  "deputy": {},
+  "spec": {
+    "slug": "weather-israel",
+    "name_he": "מזג אוויר ישראל",
+    "spec": "אפליקציית ווב סטטית בודדת (PWA) בשפה העברית, במובייל-פרסט לאייפון. מציגה תחזית חיה לפי עיר בישראל עם טמפרטורה, מהירות וכיוון רוח, לחות יחסית, תחזית שעתית ל-24 שעות ותחזית יומית ל-7 ימים, כולל מפת אינטראקטיבית קלה המבוססת על Leaflet/OpenStreetMap המסמנת את המיקום הנבחר. משלבת מודל תלת-ממד Polyfork של תרן תחנת מזג אוויר כאלמנט ויזואלי במסך הטעינה או כרכיב קישוטי בעמוד הראשי. נבנה ב-HTML/CSS/JS טהור עם עיצוב רספונסיבי לספארי iOS, אחסון מקומי של ערים מועדפות וקריאת API חיצוני של מזג אוויר לישראל.",
+    "building": "station"
+  },
+  "critic_score": null,
+  "plot": null
+}
