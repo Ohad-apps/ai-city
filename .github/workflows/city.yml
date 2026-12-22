@@ -65,9 +65,12 @@ jobs:
         run: |
           git config user.name "ai-city"
           git config user.email "ai-city@users.noreply.github.com"
-          git add reports/ 2>/dev/null || true
+          git add reports/ agents.json 2>/dev/null || true
           git commit -m "Decision report #${{ github.event.issue.number }}" || echo "nothing to commit"
           git push || true
+          gh workflow run pages.yml || true
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Comment status table on issue
         env:
           GH_TOKEN: ${{ github.token }}
