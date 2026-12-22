@@ -1,6 +1,6 @@
 # FREE_APIS.md — keyless API catalog (verified Dec 2026)
 
-Compact reference OpenCode reads before building. Prefer these; never invent endpoints.
+Compact reference the city engineer reads before building. Prefer these; never invent endpoints.
 
 ## Top rules (browser / GitHub Pages safety)
 - Apps run publicly on GitHub Pages: **keyless APIs only** in client code. NEVER embed private keys or `NVIDIA_API_KEY`.
