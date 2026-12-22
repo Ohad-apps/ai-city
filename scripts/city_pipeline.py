@@ -14,7 +14,7 @@ A fatal stage records the halt in state and still exits 0 so later steps
 run (and visibly skip); finalize writes the real exit code to
 GITHUB_OUTPUT: 0 built, 3 escalated to mayor, 1 failed.
 Running with no stage argument runs all stages in sequence (local use)."""
-import base64, json, os, queue, re, signal, subprocess, sys, threading, time, urllib.request, urllib.error
+import base64, json, os, re, sys, time, urllib.request, urllib.error
 from datetime import date
 
 KEY = os.environ.get("NVIDIA_API_KEY", "")
@@ -260,6 +260,113 @@ def stage_deputy(S):
     except Exception as e:
         report("סגן", "failed", f"{str(e)[:180]} — ממשיכים בחלוקה רגילה")
 
+
+def free_apis_excerpt(spec):
+    """Relevant FREE_APIS.md excerpt for the direct engineer prompt."""
+    try:
+        text = open("FREE_APIS.md").read()
+    except Exception:
+        return "Use only keyless APIs. Never invent data presented as real."
+    sections = re.split(r"(?=^## )", text, flags=re.M)
+    head = sections[0] if sections else ""
+    rules = next((x for x in sections if x.startswith("## Top rules")), "")
+    hay = (spec.get("name_he","") + " " + spec.get("spec","") + " " + TITLE + " " + BODY).lower()
+    keys = []
+    if any(k in hay for k in ("מזג", "weather", "תחזית", "טמפרטורה")):
+        keys += ["Weather", "Maps, geo"]
+    if any(k in hay for k in ("מפה", "map", "מיקום")):
+        keys += ["Maps, geo"]
+    if any(k in hay for k in ("מטבע", "שער", "finance", "crypto", "בורסה")):
+        keys += ["Finance"]
+    if any(k in hay for k in ("מצלמה", "camera", "webcam")):
+        keys += ["Public cameras"]
+    picked = [x for x in sections if any(x.startswith("## " + k) for k in keys)]
+    if not picked:  # generic: section titles + endpoints only, keep prompt lean
+        picked = ["\n".join(l for l in text.splitlines()
+                              if l.startswith("## ") or l.startswith("| "))[:5000]]
+    return (head + rules + "".join(picked))[:7000]
+
+def extract_html(text):
+    """Extract one complete HTML document; return (html, error)."""
+    if not text or not text.strip():
+        return None, "empty response"
+    t = re.sub(r"^```(?:html)?\s*", "", text.strip(), flags=re.I)
+    t = re.sub(r"\s*```$", "", t)
+    m = re.search(r"<!DOCTYPE html.*?</html\s*>", t, re.I | re.S) or \
+        re.search(r"<html[\s>].*?</html\s*>", t, re.I | re.S)
+    if not m:
+        return None, "no complete <html>...</html> document (truncated?)"
+    html = m.group(0)
+    if not html.lower().startswith("<!doctype"):
+        html = "<!DOCTYPE html>\n" + html
+    if len(html) < 800:
+        return None, f"HTML too short ({len(html)} chars)"
+    for tag in ("<head", "<body", "</body>"):
+        if tag not in html.lower():
+            return None, f"missing {tag}"
+    return html, None
+
+def direct_html_call(model, name, prompt, label):
+    """One direct streaming call; reasoning high, idle watchdog only."""
+    effort = None if model.startswith("stepfun-ai/") else "high"
+    for max_tokens in (32768, 16384):
+        try:
+            out, st = chat_stream(model, [{"role": "user", "content": prompt}],
+                                  max_tokens=max_tokens, effort=effort,
+                                  idle=GLM_IDLE, label=label)
+            print(f"[engineer] {label}: {len(out)} chars content, {st}", flush=True)
+            return out
+        except RuntimeError as e:
+            if max_tokens > 16384 and ("max_tokens" in str(e) or "422" in str(e) or "400" in str(e)):
+                print(f"[engineer] {label}: max_tokens={max_tokens} rejected ({str(e)[:120]}), retry 16384", flush=True)
+                continue
+            raise
+
+def engineer_prompt(spec, slug):
+    return f"""You are the city engineer of AI City. Build ONE static web app and return it directly.
+App name (Hebrew): {spec['name_he']}
+Spec: {spec['spec']}
+Mayor decision: {TITLE}
+{BODY}
+
+Output contract (strict):
+- Return EXACTLY ONE complete HTML document, nothing else. No markdown fences, no explanation.
+- It will be saved as apps/{slug}/index.html. Single file, inline CSS/JS, CDN libraries allowed.
+- Hebrew RTL UI (lang="he" dir="rtl"), iPhone portrait first, works in landscape too, touch-first.
+- Very low-poly pastel aesthetic if 3D; clean minimal design, precise type, no generic dark AI-slop,
+  no glow/gradient cards.
+- First visible button must be harmless. No external API keys, no build step, no private keys.
+- Live data: use ONLY a keyless API from the catalog excerpt below. Never invent endpoints and
+  never present invented data as real. Validate JSON fields, show loading/error states, credit the
+  data source in the UI (e.g. Open-Meteo CC BY 4.0).
+- If 3D models are used, load free Polyfork models from their CDN URL only, with credit line
+  "3D models: Polyfork (polyfork.dev)" and a graceful fallback if the CDN fails.
+- Complete and working in one pass: no TODOs, no placeholders, no truncated code. Keep it focused
+  enough to finish: quality and correctness over feature sprawl.
+
+FREE_APIS.md excerpt:
+{free_apis_excerpt(spec)}"""
+
+def build_direct(S, model, name, prompt, label):
+    """Direct build + one repair call if the HTML is invalid. Writes file."""
+    spec, slug = S["spec"], S["slug"]
+    app_path = f"apps/{slug}/index.html"
+    out = direct_html_call(model, name, prompt, label)
+    html, err = extract_html(out)
+    if err:
+        print(f"[engineer] invalid HTML ({err}); one repair call", flush=True)
+        repair = (prompt + f"\n\nYour previous answer was invalid: {err}. "
+                  "Return the COMPLETE corrected HTML document only, no fences, no explanation. "
+                  f"Previous answer (may be truncated):\n{out[:12000]}")
+        out = direct_html_call(model, name, repair, label + " repair")
+        html, err = extract_html(out)
+        if err:
+            raise RuntimeError(f"invalid HTML after repair: {err}")
+    os.makedirs(os.path.dirname(app_path), exist_ok=True)
+    open(app_path, "w").write(html)
+    print(f"[engineer] wrote {app_path} ({len(html)} chars)", flush=True)
+    return app_path
+
 def stage_engineer(S):
     spec, slug = S["spec"], S["slug"]
     # Life-check chain: ping each model in order; first alive builds.
@@ -288,88 +395,16 @@ def stage_engineer(S):
         return
     model, name, ctx = chosen
     S["engineer_model"] = model; S["engineer_model_name"] = name
-    print(f"[agent] מהנדס: life-check {summary} — {name} מתחיל לבנות", flush=True)
-    orig_config = write_opencode_config(model, name, ctx)
-    prompt = f"""You are the city engineer of AI City. Build ONE static web app.
-App name (Hebrew): {spec['name_he']}
-Spec: {spec['spec']}
-Rules:
-- Create exactly apps/{slug}/index.html (single file, inline CSS/JS, CDN libraries allowed).
-- Hebrew RTL UI, iPhone portrait first, works in landscape too, touch-first.
-- Very low-poly pastel aesthetic if 3D; clean minimal design, no generic dark AI-slop.
-- First visible button must be harmless. No external API keys. No build step.
-- For live data, read FREE_APIS.md in repo root and use a keyless API from it (e.g. Open-Meteo for weather). Never invent data presented as real.
-- If 3D models are needed, use the polyfork MCP tools (free models only, load from CDN URL,
-  credit line "3D models: Polyfork (polyfork.dev)"); graceful fallback if CDN fails.
-- ANTI-LOOP: your FIRST tool call must create apps/{slug}/index.html with a complete working
-  first version. Do not explore the repo first (FREE_APIS.md is already summarized above if
-  relevant; at most one quick grep). Then improve in place, verify once, finish.
-  Max 2 self-QA runs. Never write probe scripts.
-- Do not touch index.html, city.json, news.json, scripts/, .github/, opencode.json, CONSTITUTION.md."""
+    print(f"[agent] מהנדס: life-check {summary} — {name} בונה בקריאה ישירה", flush=True)
     t0 = time.time()
     try:
-        returncode, idle_killed = run_opencode_idle(prompt, idle=600)
-    finally:
-        open("opencode.json", "w").write(orig_config)  # per-run config, never committed
-    app_path = f"apps/{slug}/index.html"
-    if returncode != 0 or not os.path.exists(app_path):
-        why = "אין פלט 10 דקות — המודל לא חושב ולא כותב, נעצר" if idle_killed else f"OpenCode exit {returncode}"
-        report("מהנדס", "failed", f"מהנדס {name}: {why}, app exists={os.path.exists(app_path)}")
+        build_direct(S, model, name, engineer_prompt(spec, slug), f"engineer {name}")
+    except Exception as e:
+        report("מהנדס", "failed", f"מהנדס {name} (ישיר): {str(e)[:220]}")
         halt(S, 1, "❌ הבנייה נכשלה.")
         return
     report("מהנדס", "ok",
-           f"מהנדס {name} בנה את {spec['name_he']} ב־{int(time.time()-t0)} שניות (life-check: {summary})")
-
-def write_opencode_config(model, name, ctx):
-    """Point OpenCode at the chosen chain model; returns original config
-    text so the caller can restore it (dynamic config is not committed)."""
-    orig = open("opencode.json").read()
-    cfg = json.loads(orig)
-    cfg["model"] = f"nvidia/{model}"
-    cfg["provider"]["nvidia"]["models"][model] = {
-        "name": name, "limit": {"context": ctx, "output": 16384}}
-    json.dump(cfg, open("opencode.json", "w"), ensure_ascii=False)
-    print(f"[engineer] opencode model -> nvidia/{model}", flush=True)
-    return orig
-
-def run_opencode_idle(prompt, idle=600):
-    """Run OpenCode streaming its output live. No total time limit;
-    kill only after `idle` seconds with no output at all."""
-    proc = subprocess.Popen(["opencode", "run", "--auto", prompt],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        bufsize=1, start_new_session=True)
-    q = queue.Queue()
-    def reader():
-        for line in proc.stdout:
-            q.put(line)
-        q.put(None)
-    threading.Thread(target=reader, daemon=True).start()
-    last = time.time(); t0 = last; last_log = last
-    while True:
-        try:
-            line = q.get(timeout=min(5, max(0.2, idle / 4)))
-        except queue.Empty:
-            line = ""
-        now = time.time()
-        if line is None:
-            break
-        if line:
-            last = now
-            print(line, end="", flush=True)
-        elif now - last_log >= 60:
-            last_log = now
-            print(f"[engineer] waiting, no output for {int(now-last)}s "
-                  f"(idle limit {idle}s, total {int(now-t0)}s)", flush=True)
-        if now - last > idle:
-            print(f"[engineer] idle {idle}s with no output — killing", flush=True)
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except Exception:
-                proc.kill()
-            proc.wait()
-            return proc.returncode, True
-    proc.wait()
-    return proc.returncode, False
+           f"מהנדס {name} בנה את {spec['name_he']} בקריאה ישירה ב־{int(time.time()-t0)} שניות (life-check: {summary})")
 
 
 def mayor_model_url():
@@ -413,28 +448,55 @@ def stage_architect(S):
         report("אדריכל", "failed", f"{str(e)[:150]} — נבחר {template} כברירת מחדל")
     S["template"] = template
 
+
+def critique_once(S, app_path):
+    spec = S["spec"]
+    shots = screenshot(app_path)
+    blank = [x for x in shots if is_blank(x)]
+    if blank:
+        raise RuntimeError(f"מסך ריק בצילום {blank}")
+    img = base64.b64encode(open(shots[0], "rb").read()).decode()
+    out, _ = chat_stream(S.get("engineer_model") or GLM, [{"role": "user", "content": [
+        {"type": "text", "text": f"אתה מבקר העיר. האפליקציה אמורה להיות: {spec['name_he']} — {spec['spec']}\n"
+         "הסתכל בצילום והחזר JSON בלבד: {\"score\":1-10,\"verdict\":\"משפט בעברית\","
+         "\"defects\":[\"פגם קונקרטי לתיקון בעברית\"]}"},
+        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img}"}}]}],
+        max_tokens=1000, effort="low", label="critic")
+    return jparse(out)
+
 def stage_critic(S):
     spec, slug = S["spec"], S["slug"]
     app_path = f"apps/{slug}/index.html"
     try:
-        shots = screenshot(app_path)
-        blank = [s for s in shots if is_blank(s)]
-        if blank:
-            raise RuntimeError(f"מסך ריק בצילום {blank}")
-        img = base64.b64encode(open(shots[0], "rb").read()).decode()
-        out, _ = chat_stream(S.get("engineer_model") or GLM, [{"role": "user", "content": [
-            {"type": "text", "text": f"אתה מבקר העיר. האפליקציה אמורה להיות: {spec['name_he']} — {spec['spec']}\n"
-             "הסתכל בצילום והחזר JSON בלבד: {\"score\":1-10,\"verdict\":\"משפט בעברית\"}"},
-            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img}"}}]}],
-            max_tokens=1000, effort="low", label="critic")
-        crit = jparse(out); S["critic_score"] = crit.get("score")
+        crit = critique_once(S, app_path)
+        S["critic_score"] = crit.get("score")
+        defects = crit.get("defects") or []
         report("מבקר", "ok", f"ציון {S['critic_score']}/10 — {crit.get('verdict','')[:120]}")
+        # Rejected with concrete defects: one direct engineer repair, then re-check.
+        if defects and S["critic_score"] is not None and S["critic_score"] < 6:
+            model = S.get("engineer_model") or GLM
+            name = S.get("engineer_model_name") or "GLM"
+            print(f"[critic] rejected ({S['critic_score']}/10), defects={defects}; engineer repair", flush=True)
+            try:
+                current = open(app_path).read()
+                prompt = (engineer_prompt(spec, slug) +
+                          "\n\nThe city critic rejected your first version. Fix ONLY these defects, "
+                          "keep everything else working:\n- " + "\n- ".join(str(d) for d in defects) +
+                          f"\n\nCurrent HTML:\n{current[:30000]}")
+                build_direct(S, model, name, prompt, f"engineer {name} critic-repair")
+                report("מהנדס", "ok", f"תיקון לפי המבקר ({len(defects)} פגמים)")
+                crit = critique_once(S, app_path)
+                S["critic_score"] = crit.get("score")
+                report("מבקר", "ok", f"אחרי תיקון: ציון {S['critic_score']}/10 — {crit.get('verdict','')[:120]}")
+            except Exception as e:
+                report("מהנדס", "failed", f"תיקון לפי המבקר נכשל: {str(e)[:180]}")
         if S["critic_score"] is not None and S["critic_score"] < 4:
             halt(S, 1, f"❌ המבקר פסל את האפליקציה (ציון {S['critic_score']}/10). הבניין לא עלה לעיר.")
     except Exception as e:
         report("מבקר", "failed", str(e)[:200])
         if "מסך ריק" in str(e):
             halt(S, 1, "❌ QA: האפליקציה ריקה/שבורת. הבניין לא עלה לעיר.")
+
 
 def stage_deputy_final(S):
     spec = S["spec"]
