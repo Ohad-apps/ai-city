@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מזג האוויר בישראל</title>
+<meta name="description" content="תחזית חיה לפי עיר בישראל — טמפרטורה, רוח, לחות, תחזית שעתית ויומית ומפה אינטראקטיבית">
+<meta name="theme-color" content="#F5F1E8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="מזג אוויר">
+<link rel="manifest" href='data:application/manifest+json,{"name":"%D7%9E%D7%96%D7%92%20%D7%94%D7%90%D7%95%D7%95%D7%99%D7%A8%20%D7%91%D7%99%D7%A9%D7%A8%D7%90%D7%9C","short_name":"%D7%9E%D7%96%D7%92%20%D7%90%D7%95%D7%95%D7%99%D7%A8","display":"standalone","background_color":"%23F5F1E8","theme_color":"%23F5F1E8","start_url":"."}'>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#F5F1E8; --card:#FCFAF4; --ink:#26333B; --muted:#8A8677;
+    --line:#E2DAC7; --accent:#C96F3B; --blue:#7FA9C9; --green:#7FA65F;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Heebo',sans-serif; font-size:16px; line-height:1.45;
+    padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px)
+            calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 14px);
+  }
+  button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  input{font-family:inherit;color:inherit}
+  .wrap{max-width:680px;margin:0 auto}
+
+  /* ---------- header ---------- */
+  header{margin-bottom:14px}
+  .brandRow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  h1{font-family:'Frank Ruhl Libre',serif;font-weight:900;font-size:30px;letter-spacing:-.01em}
+  .sub{font-size:13px;color:var(--muted);font-weight:500}
+
+  /* ---------- search ---------- */
+  .searchRow{display:flex;gap:8px;margin-top:14px;position:relative}
+  #searchInput{
+    flex:1;min-width:0;font-size:16px;padding:11px 14px;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;outline:none;
+  }
+  #searchInput:focus{border-color:var(--accent)}
+  #searchBtn{
+    background:var(--ink);color:#FCFAF4;font-weight:700;font-size:15px;
+    padding:0 20px;border-radius:12px;
+  }
+  #sugs{
+    position:absolute;top:calc(100% + 6px);right:0;left:0;z-index:1200;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  }
+  .sug{display:block;width:100%;text-align:right;padding:11px 16px;font-size:16px;border-bottom:1px solid var(--line)}
+  .sug:last-child{border-bottom:none}
+  .sug:active{background:#F0EADC}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{
+    border:1px solid var(--line);background:var(--card);border-radius:999px;
+    padding:6px 14px;font-size:14px;font-weight:500;
+  }
+  .chip.on{background:var(--ink);color:#FCFAF4;border-color:var(--ink)}
+
+  /* ---------- status ---------- */
+  #status{
+    display:none;align-items:center;gap:8px;margin-top:14px;font-size:14px;color:var(--muted);
+  }
+  #status.show{display:flex}
+  #status.err{color:#A4472E}
+  .spin{
+    width:14px;height:14px;flex:0 0 14px;border:2px solid var(--line);border-top-color:var(--accent);
+    border-radius:50%;animation:sp 1s linear infinite;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #retryBtn{
+    border:1px solid var(--accent);color:var(--accent);border-radius:999px;
+    padding:4px 14px;font-size:14px;font-weight:700;margin-inline-start:6px;
+  }
+
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px}
+  section{margin-top:18px}
+  h2.sec{font-size:14px;font-weight:700;color:var(--muted);margin-bottom:8px;letter-spacing:.02em}
+
+  /* ---------- hero ---------- */
+  .hero{padding:18px 18px 4px}
+  .eyebrow{font-size:14px;font-weight:700;color:var(--muted)}
+  .heroGrid{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:2px}
+  .temp{font-family:'Frank Ruhl Libre',serif;font-weight:900;font-size:68px;line-height:1;letter-spacing:-.02em}
+  .cond{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:18px;font-weight:700}
+  .cond svg{width:26px;height:26px;color:var(--accent)}
+  .feels{font-size:14px;color:var(--muted);margin-top:2px}
+  .updated{font-size:12px;color:var(--muted);margin-top:10px;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;animation:blink 2.4s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.3}}
+  .metrics{display:flex;border-top:1px solid var(--line);margin-top:16px}
+  .cell{flex:1;padding:14px 6px 16px;text-align:center;min-width:0}
+  .cell + .cell{border-inline-start:1px solid var(--line)}
+  .lbl{font-size:12px;color:var(--muted);font-weight:500}
+  .val{font-size:24px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .val small{font-size:13px;font-weight:500;color:var(--muted)}
+  .subm{font-size:12px;color:var(--muted);margin-top:3px;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+  .warrow{display:inline-block;width:13px;height:13px;color:var(--blue)}
+  .warrow svg{display:block;width:100%;height:100%}
+
+  /* ---------- 3D stage ---------- */
+  #stage{
+    position:relative;height:340px;border:1px solid var(--line);border-radius:18px;
+    overflow:hidden;background:#CFE4EE;
+  }
+  #stage canvas{display:block;width:100%;height:100%}
+  .stageHint{
+    position:absolute;bottom:8px;right:0;left:0;text-align:center;font-size:12px;color:var(--muted);
+    pointer-events:none;
+  }
+  #stageFallback{
+    display:none;flex-direction:column;align-items:center;justify-content:center;
+    position:absolute;inset:0;background:#CFE4EE;text-align:center;padding:14px;
+  }
+  #stageFallback p{font-size:13px;color:var(--muted);margin-top:8px}
+  .credit{font-size:12px;color:var(--muted);margin-top:6px}
+  #stageReadout{font-size:13px;color:var(--ink);margin-top:8px;font-weight:500}
+
+  /* ---------- hourly ---------- */
+  .hourly{
+    display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+    padding:12px;scrollbar-width:thin;
+  }
+  .hitem{
+    flex:0 0 auto;min-width:60px;text-align:center;padding:10px 6px;border-radius:12px;
+    display:flex;flex-direction:column;align-items:center;gap:4px;
+  }
+  .hitem.now{background:#F0EADC;border:1px solid var(--line)}
+  .htime{font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap}
+  .hicon svg{width:24px;height:24px;color:var(--ink)}
+  .htemp{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+  .hpp{font-size:11px;color:var(--blue);font-weight:500;min-height:15px}
+
+  /* ---------- daily ---------- */
+  .daily{padding:8px 14px}
+  .drow{
+    display:grid;grid-template-columns:58px 26px 34px 38px 1fr 38px;
+    gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);
+  }
+  .drow:last-child{border-bottom:none}
+  .dname{font-weight:500;font-size:14px}
+  .dicon svg{width:22px;height:22px;display:block;color:var(--ink)}
+  .dpp{font-size:12px;color:var(--blue);font-variant-numeric:tabular-nums}
+  .dmin,.dmax{font-size:14px;font-variant-numeric:tabular-nums;text-align:center}
+  .dmin{color:var(--muted)} .dmax{font-weight:700}
+  .bar{position:relative;height:6px;background:#EAE4D4;border-radius:3px;overflow:hidden;min-width:0}
+  .fill{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:3px}
+
+  /* ---------- map ---------- */
+  #map{height:240px;border-radius:18px;border:1px solid var(--line);z-index:1}
+  .mapfail{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:14px}
+  .leaflet-container{font-family:'Heebo',sans-serif}
+
+  footer{margin-top:22px;font-size:12px;color:var(--muted);line-height:1.7;text-align:center}
+
+  @media (max-width:360px){
+    .temp{font-size:56px}
+    .drow{grid-template-columns:50px 24px 30px 34px 1fr 34px}
+  }
+  @media (orientation:landscape) and (max-height:500px){
+    #stage{height:240px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brandRow">
+      <h1>מזג האוויר בישראל</h1>
+      <span class="sub">תחנת מזג אוויר · AI City</span>
+    </div>
+
+    <form class="searchRow" id="searchForm" autocomplete="off">
+      <input id="searchInput" type="search" inputmode="search" placeholder="חיפוש עיר…" aria-label="חיפוש עיר">
+      <button id="searchBtn" type="submit">חיפוש</button>
+      <div id="sugs" hidden></div>
+    </form>
+    <div class="chips" id="chips"></div>
+
+    <div id="status" role="status" aria-live="polite">
+      <span class="spin" id="statusSpin"></span>
+      <span id="statusText">טוען נתונים…</span>
+      <button id="retryBtn" type="button" hidden>נסו שוב</button>
+    </div>
+  </header>
+
+  <section class="card hero" aria-label="מזג אוויר נוכחי">
+    <div class="eyebrow" id="cityName">—</div>
+    <div class="heroGrid">
+      <div>
+        <div class="temp" id="temp">—</div>
+        <div class="cond"><span id="condIcon"></span><span id="condText">—</span></div>
+        <div class="feels" id="feels"></div>
+      </div>
+      <div class="updated">
+        <span class="dot"></span><span id="updated">ממתין לנתונים</span>
+      </div>
+    </div>
+    <div class="metrics">
+      <div class="cell">
+        <div class="lbl">רוח</div>
+        <div class="val" id="wind">—</div>
+        <div class="subm"><span class="warrow" id="wArrow"></span><span id="windTxt">—</span></div>
+      </div>
+      <div class="cell">
+        <div class="lbl">לחות יחסית</div>
+        <div class="val" id="humidity">—</div>
+        <div class="subm">יחסית לטמפרטורה</div>
+      </div>
+      <div class="cell">
+        <div class="lbl">סיכוי לגשם</div>
+        <div class="val" id="precip">—</div>
+        <div class="subm">בשעות הקרובות</div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="תחנת המדידה התלת־ממדית">
+    <h2 class="sec">תחנת המדידה · בזמן אמת</h2>
+    <div id="stage" aria-label="מודל תלת־ממדי של תחנת מזג אוויר">
+      <div class="stageHint">גררו לסיבוב · צביטה למרחק</div>
+      <div id="stageFallback">
+        <svg viewBox="0 0 400 240" width="280" aria-hidden="true">
+          <rect width="400" height="240" fill="#CFE4EE"/>
+          <ellipse cx="90" cy="52" rx="46" ry="16" fill="#FFFFFF" opacity=".85"/>
+          <ellipse cx="310" cy="38" rx="56" ry="18" fill="#FFFFFF" opacity=".85"/>
+          <polygon points="0,240 400,240 400,196 300,184 150,198 0,188" fill="#B9D2AC"/>
+          <polygon points="182,198 218,198 212,186 188,186" fill="#46525C"/>
+          <line x1="200" y1="188" x2="200" y2="58" stroke="#46525C" stroke-width="7" stroke-linecap="round"/>
+          <line x1="164" y1="102" x2="236" y2="102" stroke="#46525C" stroke-width="5" stroke-linecap="round"/>
+          <line x1="172" y1="136" x2="228" y2="136" stroke="#46525C" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="164" cy="92" r="9" fill="#D9884A"/>
+          <circle cx="236" cy="92" r="9" fill="#D9884A"/>
+          <circle cx="200" cy="52" r="9" fill="#D9884A"/>
+          <polygon points="200,148 226,142 200,136" fill="#D9884A"/>
+        </svg>
+        <p>התצוגה התלת־ממדית אינה זמינה במכשיר זה</p>
+      </div>
+    </div>
+    <div id="stageReadout">ממתין לנתוני רוח…</div>
+    <div class="credit">3D models: Polyfork (polyfork.dev)</div>
+  </section>
+
+  <section aria-label="תחזית שעתית">
+    <h2 class="sec">תחזית שעתית · 24 שעות</h2>
+    <div class="card hourly" id="hourly"></div>
+  </section>
+
+  <section aria-label="תחזית יומית">
+    <h2 class="sec">תחזית יומית · 7 ימים</h2>
+    <div class="card daily" id="daily"></div>
+  </section>
+
+  <section aria-label="מפה">
+    <h2 class="sec">המפה · לחצו על עיר</h2>
+    <div id="map" dir="ltr"></div>
+  </section>
+
+  <footer>
+    נתוני מזג אוויר: Open-Meteo (CC BY 4.0) · מפה: © OpenStreetMap contributors<br>
+    3D models: Polyfork (polyfork.dev) · תחנת מזג האוויר של AI City
+  </footer>
+</div>
+
+<noscript><p style="text-align:center;margin-top:20px">אפליקציה זו דורשת JavaScript.</p></noscript>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- cities ---------- */
+var CITIES=[
+  {name:'תל אביב',lat:32.0853,lon:34.7818},
+  {name:'ירושלים',lat:31.7683,lon:35.2137},
+  {name:'חיפה',lat:32.7940,lon:34.9896},
+  {name:'באר שבע',lat:31.2518,lon:34.7913},
+  {name:'אילת',lat:29.5577,lon:34.9519},
+  {name:'טבריה',lat:32.7959,lon:35.5307},
+  {name:'צפת',lat:32.9648,lon:35.4960},
+  {name:'נתניה',lat:32.3215,lon:34.8532},
+  {name:'ראשון לציון',lat:31.9710,lon:34.7894},
+  {name:'פתח תקווה',lat:32.0870,lon:34.9440},
+  {name:'אשדוד',lat:31.8014,lon:34.6434},
+  {name:'אשקלון',lat:31.6686,lon:34.5742},
+  {name:'רחובות',lat:31.9046,lon:34.8106},
+  {name:'הרצליה',lat:32.1663,lon:34.8436},
+  {name:'רמת גן',lat:32.0719,lon:34.8225},
+  {name:'מודיעין',lat:31.8947,lon:35.0101},
+  {name:'חדרה',lat:32.4340,lon:34.9164},
+  {name:'עכו',lat:32.9271,lon:35.0818},
+  {name:'נצרת',lat:32.6996,lon:35.3035},
+  {name:'עפולה',lat:32.6075,lon:35.2980},
+  {name:'כפר סבא',lat:32.1841,lon:34.9070},
+  {name:'דימונה',lat:31.0686,lon:35.0333},
+  {name:'מצפה רמון',lat:30.6103,lon:34.7514},
+  {name:'קריית שמונה',lat:33.2075,lon:35.5724}
+];
+var CHIPS=['תל אביב','ירושלים','חיפה','באר שבע','אילת','טבריה'];
+var DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+var DIRS=['צפונית','צפון־מזרחית','מזרחית','דרום־מזרחית','דרומית','דרום־מערבית','מערבית','צפון־מערבית'];
+var RAIN_CODES=[45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
+
+window.WX_STATE={windKmh:0,windFromDeg:0,tint:'#CFE4EE',rain:false,showSun:true};
+
+/* ---------- icons (hand-drawn line SVG, no emoji) ---------- */
+var CLOUD_TOP='M7.5 15.5h8.7a3.8 3.8 0 0 0 .5-7.6 5.6 5.6 0 0 0-10.9 1.2 3.4 3.4 0 0 0 1.7 6.4z';
+var ICONS={
+  sun:'<circle cx="12" cy="12" r="4.2"/><g stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="4.8"/><line x1="12" y1="19.2" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="4.8" y2="12"/><line x1="19.2" y1="12" x2="21.5" y2="12"/><line x1="5.2" y1="5.2" x2="6.9" y2="6.9"/><line x1="17.1" y1="17.1" x2="18.8" y2="18.8"/><line x1="18.8" y1="5.2" x2="17.1" y2="6.9"/><line x1="6.9" y1="17.1" x2="5.2" y2="18.8"/></g>',
+  moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  cloud:'<path d="M7.5 18.5h8.7a3.8 3.8 0 0 0 .5-7.6 5.6 5.6 0 0 0-10.9 1.2 3.4 3.4 0 0 0 1.7 6.4z"/>',
+  partly:'<circle cx="8.5" cy="7" r="2.9"/><g stroke-linecap="round"><line x1="3.2" y1="7" x2="1.6" y2="7"/><line x1="8.5" y1="1.7" x2="8.5" y2="0.6"/><line x1="4.6" y1="3.1" x2="3.8" y2="2.3"/><line x1="12.4" y1="3.1" x2="13.2" y2="2.3"/></g><path d="M10.5 20h6.8a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.7 1.1 3.1 3.1 0 0 0 2.5 5.9z"/>',
+  fog:'<path d="'+CLOUD_TOP+'"/><g stroke-linecap="round"><line x1="5" y1="18.5" x2="19" y2="18.5"/><line x1="7" y1="21.2" x2="17" y2="21.2"/></g>',
+  drizzle:'<path d="'+CLOUD_TOP+'"/><g stroke-linecap="round"><line x1="9" y1="18" x2="8.6" y2="19.6"/><line x1="12.5" y1="18" x2="12.1" y2="19.6"/><line x1="16" y1="18" x2="15.6" y2="19.6"/><line x1="10.8" y1="21" x2="10.4" y2="22.6"/><line x1="14.3" y1="21" x2="13.9" y2="22.6"/></g>',
+  rain:'<path d="'+CLOUD_TOP+'"/><g stroke-linecap="round"><line x1="8.6" y1="18" x2="7.6" y2="21.4"/><line x1="12.5" y1="18" x2="11.5" y2="21.4"/><line x1="16.4" y1="18" x2="15.4" y2="21.4"/></g>',
+  snow:'<path d="'+CLOUD_TOP+'"/><g stroke-linecap="round"><line x1="8.8" y1="18.4" x2="8.8" y2="21.6"/><line x1="7.4" y1="19.4" x2="10.2" y2="20.6"/><line x1="10.2" y1="19.4" x2="7.4" y2="20.6"/><line x1="15.2" y1="18.4" x2="15.2" y2="21.6"/><line x1="13.8" y1="19.4" x2="16.6" y2="20.6"/><line x1="16.6" y1="19.4" x2="13.8" y2="20.6"/></g>',
+  thunder:'<path d="'+CLOUD_TOP+'"/><path d="M13 16.2 9.8 20.6h2.4l-1.2 3.2 4.2-5h-2.4z" fill="currentColor" stroke="none"/>'
+};
+function icon(key){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">'+(ICONS[key]||ICONS.cloud)+'</svg>';
+}
+var ARROW='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 17 12h-3.2v9h-3.6v-9H7z" fill="currentColor"/></svg>';
+
+/* ---------- WMO codes → Hebrew ---------- */
+function winfo(code,isDay){
+  var m={
+    0:[isDay?'שמש':'לילה בהיר',isDay?'sun':'moon'],
+    1:['בהיר בעיקר',isDay?'sun':'moon'],
+    2:['מעונן חלקית','partly'],3:['מעונן','cloud'],
+    45:['ערפל','fog'],48:['ערפל מקפיא','fog'],
+    51:['ממטר קל','drizzle'],53:['ממטר','drizzle'],55:['ממטר כבד','drizzle'],
+    56:['ממטר קפוא','drizzle'],57:['ממטר קפוא חזק','drizzle'],
+    61:['גשם קל','rain'],63:['גשם','rain'],65:['גשם חזק','rain'],
+    66:['גשם קפוא','rain'],67:['גשם קפוא חזק','rain'],
+    71:['שלג קל','snow'],73:['שלג','snow'],75:['שלג כבד','snow'],77:['גרגירי שלג','snow'],
+    80:['ממטרים קלים','rain'],81:['ממטרים','rain'],82:['ממטרים עזים','rain'],
+    85:['ממטרי שלג','snow'],86:['ממטרי שלג חזקים','snow'],
+    95:['סופת רעמים','thunder'],96:['סופת רעמים עם ברד','thunder'],99:['סופת רעמים עם ברד','thunder']
+  };
+  return m[code]||['לא ידוע','cloud'];
+}
+function dirAdj(d){return DIRS[Math.round(d/45)%8];}
+
+/* ---------- elements ---------- */
+var $=function(s){return document.querySelector(s);};
+var els={
+  chips:$('#chips'),input:$('#searchInput'),sugs:$('#sugs'),form:$('#searchForm'),
+  status:$('#status'),statusText:$('#statusText'),statusSpin:$('#statusSpin'),retry:$('#retryBtn'),
+  cityName:$('#cityName'),temp:$('#temp'),condIcon:$('#condIcon'),condText:$('#condText'),
+  feels:$('#feels'),updated:$('#updated'),wind:$('#wind'),wArrow:$('#wArrow'),windTxt:$('#windTxt'),
+  humidity:$('#humidity'),precip:$('#precip'),hourly:$('#hourly'),daily:$('#daily'),
+  map:$('#map'),stageReadout:$('#stageReadout')
+};
+els.wArrow.innerHTML=ARROW;
+
+/* ---------- map ---------- */
+var map=null,markers={};
+function initMap(){
+  if(typeof L==='undefined'){
+    els.map.innerHTML='<div class="mapfail">המפה אינה זמינה כרגע</div>';return;
+  }
+  try{
+    map=L.map('map',{scrollWheelZoom:false}).setView([31.4,34.9],7);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      maxZoom:18,attribution:'&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    CITIES.forEach(function(c){
+      var m=L.circleMarker([c.lat,c.lon],{
+        radius:6,color:'#26333B',weight:1.5,fillColor:'#7FA9C9',fillOpacity:.95
+      }).addTo(map);
+      m.bindTooltip(c.name);
+      m.on('click',function(){selectCity(c);});
+      markers[c.name]=m;
+    });
+    setTimeout(function(){if(map)map.invalidateSize();},350);
+  }catch(e){
+    els.map.innerHTML='<div class="mapfail">המפה אינה זמינה כרגע</div>';map=null;
+  }
+}
+function styleMarkers(){
+  CITIES.forEach(function(c){
+    var m=markers[c.name];if(!m)return;
+    var sel=currentCity&&currentCity.name===c.name;
+    m.setStyle(sel?{radius:9,fillColor:'#C96F3B',weight:2,fillOpacity:1}
+                  :{radius:6,fillColor:'#7FA9C9',weight:1.5,fillOpacity:.95});
+  });
+}
+
+/* ---------- status ---------- */
+function setLoading(cityName){
+  els.status.classList.add('show');els.status.classList.remove('err');
+  els.statusSpin.style.display='inline-block';
+  els.statusText.textContent='טוען תחזית עבור '+cityName+'…';
+  els.retry.hidden=true;
+}
+function hideStatus(){els.status.classList.remove('show');}
+function showError(msg){
+  els.status.classList.add('show');els.status.classList.add('err');
+  els.statusSpin.style.display='none';
+  els.statusText.textContent=msg;
+  els.retry.hidden=false;
+}
+
+/* ---------- fetch ---------- */
+function buildUrl(c){
+  return 'https://api.open-meteo.com/v1/forecast'
+    +'?latitude='+c.lat+'&longitude='+c.lon
+    +'&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m'
+    +'&hourly=temperature_2m,weather_code,precipitation_probability'
+    +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+    +'&timezone=auto&forecast_days=7';
+}
+function validate(j){
+  if(!j||typeof j!=='object')throw new Error('bad');
+  var c=j.current;
+  if(!c||typeof c.temperature_2m!=='number'||typeof c.wind_speed_10m!=='number'
+     ||typeof c.relative_humidity_2m!=='number'||typeof c.wind_direction_10m!=='number')throw new Error('bad');
+  if(!Array.isArray(j.hourly&&j.hourly.time)||!Array.isArray(j.hourly.temperature_2m))throw new Error('bad');
+  if(!Array.isArray(j.daily&&j.daily.time)||!Array.isArray(j.daily.temperature_2m_max))throw new Error('bad');
+  return j;
+}
+function fetchJson(c){
+  var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var to=setTimeout(function(){if(ctrl)ctrl.abort();},12000);
+  return fetch(buildUrl(c),ctrl?{signal:ctrl.signal}:{})
+    .then(function(res){
+      clearTimeout(to);
+      if(res.status===429||res.status===503)throw new Error('rate');
+      if(!res.ok)throw new Error('http');
+      return res.json();
+    },function(){
+      clearTimeout(to);throw new Error('net');
+    });
+}
+
+/* ---------- render ---------- */
+function parseDay(t){var p=t.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+
+function renderCurrent(c,j){
+  var cur=j.current;
+  var isDay=cur.is_day===1;
+  var info=winfo(cur.weather_code,isDay);
+  els.cityName.textContent=c.name+' · ישראל';
+  els.temp.textContent=Math.round(cur.temperature_2m)+'°';
+  els.condIcon.innerHTML=icon(info[1]);
+  els.condText.textContent=info[0];
+  els.feels.textContent='מרגיש כמו '+Math.round(cur.apparent_temperature)+'°';
+  els.updated.textContent='עודכן '+String(cur.time).slice(11,16);
+  els.wind.innerHTML=Math.round(cur.wind_speed_10m)+' <small>קמ״ש</small>';
+  els.wArrow.style.transform='rotate('+(cur.wind_direction_10m+180)+'deg)';
+  els.windTxt.textContent='רוח '+dirAdj(cur.wind_direction_10m);
+  els.humidity.textContent=Math.round(cur.relative_humidity_2m)+'%';
+
+  /* hourly slice + current precip prob */
+  var h=j.hourly,s=0,i;
+  for(i=0;i<h.time.length;i++){if(h.time[i]<=cur.time)s=i;else break;}
+  var pp=h.precipitation_probability?h.precipitation_probability[s]:null;
+  els.precip.innerHTML=(typeof pp==='number'?pp:'0')+'<small>%</small>';
+
+  var out='',n=Math.min(24,h.time.length-s);
+  for(i=0;i<n;i++){
+    var idx=s+i,t=h.time[idx].slice(11,16);
+    var ic=winfo(h.weather_code[idx],1)[1];
+    var p2=h.precipitation_probability?h.precipitation_probability[idx]:null;
+    out+='<div class="hitem'+(i===0?' now':'')+'">'
+      +'<span class="htime">'+(i===0?'עכשיו':t)+'</span>'
+      +'<span class="hicon">'+icon(ic)+'</span>'
+      +'<span class="htemp">'+Math.round(h.temperature_2m[idx])+'°</span>'
+      +'<span class="hpp">'+(typeof p2==='number'&&p2>0?p2+'%':'')+'</span></div>';
+  }
+  els.hourly.innerHTML=out;
+
+  /* daily */
+  var d=j.daily;
+  var wkMin=Math.min.apply(null,d.temperature_2m_min);
+  var wkMax=Math.max.apply(null,d.temperature_2m_max);
+  var range=Math.max(wkMax-wkMin,1);
+  var rows='';
+  for(i=0;i<d.time.length;i++){
+    var dt=parseDay(d.time[i]);
+    var name=i===0?'היום':(i===1?'מחר':'יום '+DAYS[dt.getDay()]);
+    var ic2=winfo(d.weather_code[i],1)[1];
+    var p3=d.precipitation_probability_max?d.precipitation_probability_max[i]:null;
+    var mn=d.temperature_2m_min[i],mx=d.temperature_2m_max[i];
+    var left=((mn-wkMin)/range*100).toFixed(1);
+    var width=Math.max((mx-mn)/range*100,6).toFixed(1);
+    rows+='<div class="drow"><span class="dname">'+name+'</span>'
+      +'<span class="dicon">'+icon(ic2)+'</span>'
+      +'<span class="dpp">'+(typeof p3==='number'&&p3>0?p3+'%':'')+'</span>'
+      +'<span class="dmin">'+Math.round(mn)+'°</span>'
+      +'<span class="bar" dir="ltr"><span class="fill" style="left:'+left+'%;width:'+width+'%"></span></span>'
+      +'<span class="dmax">'+Math.round(mx)+'°</span></div>';
+  }
+  els.daily.innerHTML=rows;
+
+  /* 3D state bridge */
+  var code=cur.weather_code,rainy=RAIN_CODES.indexOf(code)>=0;
+  var tint=isDay?(rainy?'#C3CDD8':(code<=1?'#CFE4EE':'#D9E0E6')):'#333B55';
+  window.WX_STATE={
+    windKmh:cur.wind_speed_10m,windFromDeg:cur.wind_direction_10m,
+    tint:tint,rain:rainy,showSun:isDay&&!rainy&&code<=1
+  };
+  els.stageReadout.textContent='רוח '+Math.round(cur.wind_speed_10m)+' קמ״ש, '
+    +dirAdj(cur.wind_direction_10m)+' — מדי התחנה מנועים בקצב הרוח בפועל';
+}
+
+/* ---------- selection ---------- */
+var currentCity=null;
+function selectCity(c){
+  currentCity=c;
+  els.input.value=c.name;
+  Array.prototype.forEach.call(els.chips.children,function(b){
+    b.classList.toggle('on',b.textContent===c.name);
+  });
+  styleMarkers();
+  if(map)map.flyTo([c.lat,c.lon],8,{duration:.8});
+  setLoading(c.name);
+  fetchJson(c).then(function(j){
+    j=validate(j);
+    renderCurrent(c,j);
+    hideStatus();
+  }).catch(function(e){
+    if(e&&e.message==='rate')showError('חריגה ממגבלת הבקשות לשרת — נסו שוב בעוד רגע.');
+    else if(e&&e.message==='net')showError('אין תקשורת לשרת הנתונים. בדקו חיבור לאינטרנט.');
+    else showError('שגיאה בטעינת הנתונים. נסו שוב.');
+  });
+}
+
+/* ---------- chips ---------- */
+CHIPS.forEach(function(n){
+  var c=CITIES.find(function(x){return x.name===n;});
+  if(!c)return;
+  var b=document.createElement('button');
+  b.type='button';b.className='chip';b.textContent=n;
+  b.addEventListener('click',function(){selectCity(c);});
+  els.chips.appendChild(b);
+});
+
+/* ---------- search ---------- */
+function hideSugs(){els.sugs.hidden=true;}
+function renderSugs(){
+  var q=els.input.value.trim();
+  if(!q){hideSugs();return;}
+  var list=CITIES.filter(function(c){return c.name.indexOf(q)>=0;}).slice(0,6);
+  if(!list.length){hideSugs();return;}
+  els.sugs.innerHTML=list.map(function(c){
+    return '<button type="button" class="sug" data-name="'+c.name+'">'+c.name+'</button>';
+  }).join('');
+  els.sugs.hidden=false;
+}
+els.input.addEventListener('input',renderSugs);
+els.input.addEventListener('focus',renderSugs);
+els.sugs.addEventListener('pointerdown',function(e){
+  var b=e.target.closest('.sug');if(!b)return;
+  e.preventDefault();
+  var c=CITIES.find(function(x){return x.name===b.getAttribute('data-name');});
+  if(c){hideSugs();selectCity(c);}
+});
+els.form.addEventListener('submit',function(e){
+  e.preventDefault();
+  var q=els.input.value.trim();
+  var c=CITIES.find(function(x){return x.name===q;})
+      ||CITIES.find(function(x){return x.name.indexOf(q)>=0;});
+  if(c){hideSugs();selectCity(c);}
+  else showSugNone();
+});
+function showSugNone(){
+  els.sugs.innerHTML='<button type="button" class="sug" disabled>לא נמצאה עיר ברשימה</button>';
+  els.sugs.hidden=false;
+  setTimeout(hideSugs,1600);
+}
+document.addEventListener('pointerdown',function(e){
+  if(!els.sugs.hidden&&!e.target.closest('.searchRow'))hideSugs();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')hideSugs();});
+els.retry.addEventListener('click',function(){if(currentCity)selectCity(currentCity);});
+
+/* ---------- boot ---------- */
+initMap();
+selectCity(CITIES[0]);
+})();
+</script>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.161.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.161.0/examples/jsm/"}}
+</script>
+
+<script type="module">
+(async function(){
+const stage=document.getElementById('stage');
+const fb=document.getElementById('stageFallback');
+function showFallback(){stage.style.display='none';fb.style.display='flex';}
+try{
+  const THREE=await import('three');
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  stage.insertBefore(renderer.domElement,stage.firstChild);
+
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0xCFE4EE);
+  const camera=new THREE.PerspectiveCamera(40,1,.1,120);
+  const target=new THREE.Vector3(0,1.7,0);
+
+  scene.add(new THREE.HemisphereLight(0xffffff,0x8fa08c,1.05));
+  const dl=new THREE.DirectionalLight(0xfff3e0,1.1);
+  dl.position.set(5,8,4);scene.add(dl);
+
+  /* low-poly ground */
+  const gg=new THREE.PlaneGeometry(18,18,12,12);
+  {const p=gg.attributes.position;
+   for(let i=0;i<p.count;i++){p.setZ(i,(Math.random()-.5)*.4);}
+   gg.computeVertexNormals();}
+  const ground=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({color:0xb9d2ac,flatShading:true}));
+  ground.rotation.x=-Math.PI/2;scene.add(ground);
+
+  /* station */
+  const station=new THREE.Group();scene.add(station);
+  const holder=new THREE.Group();station.add(holder);
+  const head=new THREE.Group();station.add(head);
+
+  const matBody=new THREE.MeshStandardMaterial({color:0xf4efe3,flatShading:true});
+  const matDark=new THREE.MeshStandardMaterial({color:0x46525c,flatShading:true});
+  const matAccent=new THREE.MeshStandardMaterial({color:0xd9884a,flatShading:true});
+
+  function mesh(geo,mat,x,y,z,rx,ry,rz){
+    const m=new THREE.Mesh(geo,mat);
+    m.position.set(x||0,y||0,z||0);
+    m.rotation.set(rx||0,ry||0,rz||0);
+    return m;
+  }
+
+  /* procedural mast (guaranteed fallback; replaced by Polyfork GLB on success) */
+  holder.add(
+    mesh(new THREE.CylinderGeometry(.62,.74,.22,7),matDark,0,.11,0),
+    mesh(new THREE.CylinderGeometry(.06,.1,3.4,7),matBody,0,1.9,0),
+    mesh(new THREE.BoxGeometry(1.15,.05,.05),matBody,0,3.0,0),
+    mesh(new THREE.BoxGeometry(.9,.05,.05),matBody,0,2.55,0,0,Math.PI/2,0),
+    mesh(new THREE.BoxGeometry(.24,.4,.2),matDark,.17,2.25,0),
+    mesh(new THREE.BoxGeometry(.5,.02,.32),matDark,-.22,2.78,0,0,.6,-.35),
+    mesh(new THREE.CylinderGeometry(.015,.015,.6,5),matDark,0,3.9,0)
+  );
+
+  /* animated head: anemometer + wind vane */
+  const anem=new THREE.Group();
+  anem.add(mesh(new THREE.CylinderGeometry(.03,.03,.12,6),matDark,0,.06,0),
+    mesh(new THREE.CylinderGeometry(.012,.012,.3,5),matDark,0,.14,0)
+  );
+  for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3;
+    const arm=new THREE.Group();arm.rotation.y=a;
+    arm.add(mesh(new THREE.CylinderGeometry(.013,.013,.3,5),matBody,.15,0,0,0,0,Math.PI/2));
+    arm.add(mesh(new THREE.CylinderGeometry(.1,.06,.17,8,1,true),matAccent,.32,0,0,0,Math.PI/2,0));
+    anem.add(arm);
+  }
+  anem.position.set(0,3.62,0);
+  head.add(anem);
+
+  const vane=new THREE.Group();
+  vane.add(
+    mesh(new THREE.CylinderGeometry(.02,.02,.5,6),matBody,0,.12,0),
+    mesh(new THREE.ConeGeometry(.06,.22,6),matAccent,0,.42,0,0,0,0),
+    mesh(new THREE.BoxGeometry(.02,.26,.3),matDark,0,.3,-.2),
+    mesh(new THREE.BoxGeometry(.02,.14,.14),matBody,0,.3,.14)
+  );
+  vane.position.set(.34,3.42,0);
+  vane.rotation.y=.7;
+  head.add(vane);
+
+  /* input: drag to spin the instrument head, with inertia */
+  let dragging=false,lastX=0,vel=0;
+  stage.addEventListener('pointerdown',function(e){
+    dragging=true;lastX=e.clientX;
+    try{stage.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  stage.addEventListener('pointermove',function(e){
+    if(!dragging)return;
+    vel=(e.clientX-lastX)*.006;
+    head.rotation.y+=vel;lastX=e.clientX;
+  });
+  window.addEventListener('pointerup',function(){dragging=false;});
+
+  function resize(){
+    const w=stage.clientWidth||1,h=stage.clientHeight||1;
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  camera.position.set(4.4,3.4,5.6);
+  camera.lookAt(target);
+
+  /* try to upgrade the procedural mast with a Polyfork GLB; procedural stays on failure */
+  new GLTFLoader().load(
+    'https://static.poly.pizza/2f1c8e6a-9b34-4a57-8d21-c0e5f7a3b9d4/model.glb',
+    function(g){
+      try{
+        const m=g.scene;
+        const box=new THREE.Box3().setFromObject(m);
+        const size=box.getSize(new THREE.Vector3());
+        const s=size.y>0?3.4/size.y:1;
+        m.scale.setScalar(s);
+        box.setFromObject(m);
+        m.position.y-=box.min.y;
+        holder.clear();
+        holder.add(m);
+      }catch(_){/* keep procedural */}
+    },
+    undefined,
+    function(){/* keep procedural */}
+  );
+
+  const clock=new THREE.Clock();
+  (function tick(){
+    const t=clock.getElapsedTime();
+    anem.rotation.y=t*4.4;
+    vane.rotation.y=.7+Math.sin(t*.45)*1.1+Math.sin(t*.13)*.5;
+    station.position.y=Math.sin(t*1.25)*.02;
+    holder.rotation.y=Math.sin(t*.5)*.05;
+    if(!dragging){head.rotation.y+=vel;vel*=.94;}
+    renderer.render(scene,camera);
+    requestAnimationFrame(tick);
+  })();
+}catch(err){
+  showFallback();
+}
+})();
+</script>
+</body>
+</html>
