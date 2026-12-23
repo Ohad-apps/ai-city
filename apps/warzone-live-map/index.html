@@ -125,6 +125,7 @@ button{font-family:var(--sans);color:var(--ink);background:none;border:none;curs
   padding:9px 17px;border-radius:10px;font-size:13.5px;font-weight:600;opacity:0;
   transition:.3s;z-index:60;pointer-events:none;max-width:86vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%)}
+#mapMsg[hidden]{display:none}
 #mapMsg{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:26;
   padding:20px 24px;display:flex;flex-direction:column;gap:13px;align-items:center;min-width:220px}
 #mapMsg .spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--ink);
@@ -236,8 +237,8 @@ if(typeof L==='undefined'){
 }
 const map=L.map('map',{zoomControl:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13})
   .setView([38,-30],3);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-  attribution:'© OpenStreetMap contributors',maxZoom:19
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{
+  attribution:'Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:19
 }).addTo(map);
 L.control.scale({imperial:false,metric:true}).addTo(map);
 
