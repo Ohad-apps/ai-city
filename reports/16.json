@@ -49,9 +49,9 @@
     }
   },
   "spec": {
-    "slug": "warzone-skies-he",
+    "slug": "warzone-live-map",
     "name_he": "מפת הלחימה – שמיים",
-    "spec": "אפליקציית ווב סטטית one-page בעברית, RTL, מותאמת לאייפון (iPhone-first), עם מפה חיה לכלי טיס צבאיים באזור המלחמה. האפליקציה קוראת רק מקובץ data.json מקומי (ללא קריאה ישירה לדפדפן ל-API חיצוני) ומציגה כלי טיס ממקורות מוזגים (adsb.fi, adsb.lol ו-OpenSky Network באמצעות סנכרון שרת ב-GitHub Actions), עם סינון לפי מקור שידור (כל הכלים / משדר פעיל / משדר כבוי אך נקלט באופן פרטי), סינון דואג לסיווג כנה (ADS-B מול MLAT מול לא ידוע), הצגת מצב מקור וזמן עדכון אחרון, ייחוס מקורות דינמי (לא טקסט מקודד קבוע), פרטי כלי טיס כולל סיווג משדר, מעקב אחר כלי טיס, שביל תנועה וחיפוש, בממשק מגע חד-ידני.",
+    "spec": "אפליקציית ווב סטטית one-page בעברית, RTL, מותאמת לאייפון (iPhone-first), עם מפה חיה לכלי טיס צבאיים באזור המלחמה. האפליקציה קוראת רק מקובץ data.json מקומי (ללא קריאה ישירה לדפדפן ל-API חיצוני) ומציגה כלי טיס ממקורות מוזגים (adsb.fi, adsb.lol ו-OpenSky Network באמצעות סנכרון שרת ב-GitHub Actions), עם סינון לפי מקור שידור (כל הכלים / משדר פעיל / משדר כבוי אך נקלט באופן פרטי), סינון דואג לסיווג כנה (ADS-B מול MLAT מול לא ידוע), הצגת מצב מקור וזמן עדכון אחרון, ייחוס מקורות דינמי (לא טקסט מקודד קבוע), פרטי כלי טיס כולל סיווג משדר, מעקב אחר כלי טיס, שביל תנועה וחיפוש, בממשק מגע חד-ידני. UPGRADE IN PLACE: edit existing apps/warzone-live-map/index.html, do NOT create a new app. Data: browser reads local data.json only. data.json aircraft have position_source: 'adsb' (transponder broadcasting), 'mlat' (transponder off, privately captured by multilateration), or 'unknown' — never invent classification. Add filter UI: all / transponder on (adsb) / transponder off privately captured (mlat), with counts; unknown shown honestly. Attribution must list actual sources from data.json sources/sources_status dynamically, not hardcoded 'OpenSky Network'. Show per-aircraft position_source in details.",
     "building": "airport"
   },
   "critic_score": null,
