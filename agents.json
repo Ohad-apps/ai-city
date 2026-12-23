@@ -11,9 +11,9 @@
         "z": -2.071
       },
       "status": "idle",
-      "task": "חוות דעת סופית (מייעץ בלבד): בעד ביטחון 94% — המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חי. הבניין עולה בכל מקרה.",
+      "task": "חוות דעת סופית (מייעץ בלבד): נגד ביטחון 75% — לא ניתן לאשר את הבנייה מכיוון שהמבקר לא סיים את הבדיקה (שגיאת 503) ומכיוון שהוטל וטו על הסגן בהוראת . הבניין עולה בכל מקרה.",
       "last_status": "ok",
-      "last_reason": "חוות דעת סופית (מייעץ בלבד): בעד ביטחון 94% — המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חי. הבניין עולה בכל מקרה.",
+      "last_reason": "חוות דעת סופית (מייעץ בלבד): נגד ביטחון 75% — לא ניתן לאשר את הבנייה מכיוון שהמבקר לא סיים את הבדיקה (שגיאת 503) ומכיוון שהוטל וטו על הסגן בהוראת . הבניין עולה בכל מקרה.",
       "last_active": "2026-12-23"
     },
     {
@@ -26,10 +26,10 @@
         "x": 2.243,
         "z": -0.509
       },
-      "status": "failed",
-      "task": "מהנדס Inkling 2 Small (ישיר): HTTP 529: {\"message\":\"Service temporarily overloaded\",\"type\":\"Overloaded\",\"code\":529}",
-      "last_status": "failed",
-      "last_reason": "מהנדס Inkling 2 Small (ישיר): HTTP 529: {\"message\":\"Service temporarily overloaded\",\"type\":\"Overloaded\",\"code\":529}",
+      "status": "idle",
+      "task": "מהנדס Inkling 2 Small בנה את מפת הלחימה – שמיים בקריאה ישירה ב־16224 שניות (life-check: Kimi K3.1 Pro ✗, GLM-5.3 Flash ✗, Step 5 Preview ✗, MiniMax M3.1 Flash ✗, Inkling 2 Small ✓)",
+      "last_status": "ok",
+      "last_reason": "מהנדס Inkling 2 Small בנה את מפת הלחימה – שמיים בקריאה ישירה ב־16224 שניות (life-check: Kimi K3.1 Pro ✗, GLM-5.3 Flash ✗, Step 5 Preview ✗, MiniMax M3.1 Flash ✗, Inkling 2 Small ✓)",
       "last_active": "2026-12-23"
     },
     {
@@ -43,10 +43,10 @@
         "z": 1.436
       },
       "status": "idle",
-      "task": "airport #A8C6DF — לאפליקציית מפת מלחמה עם מטוסים צבאיים בזמן אמת, תחנת תעופה היא הבחירה הטבעית — זרימת הנתונים מ־adsb היא בעצם מגדל פיקוח ",
+      "task": "airport #bcd4e6 — שדה התעופה הוא הבניין המתאים ביותר למפת כלי טיס: הוא נותן הקשר מיידי בלי להעמיס, ומתחבר לנושא המעקב והנתונים בזמן אמת. צ",
       "last_status": "ok",
-      "last_reason": "airport #A8C6DF — לאפליקציית מפת מלחמה עם מטוסים צבאיים בזמן אמת, תחנת תעופה היא הבחירה הטבעית — זרימת הנתונים מ־adsb היא בעצם מגדל פיקוח ",
-      "last_active": "2026-12-22"
+      "last_reason": "airport #bcd4e6 — שדה התעופה הוא הבניין המתאים ביותר למפת כלי טיס: הוא נותן הקשר מיידי בלי להעמיס, ומתחבר לנושא המעקב והנתונים בזמן אמת. צ",
+      "last_active": "2026-12-23"
     },
     {
       "id": "critic",
@@ -59,10 +59,10 @@
         "z": 2.3
       },
       "status": "failed",
-      "task": "no input for 120s or stream error after 0 chunks (0 reasoning, 120s): TimeoutError: The read operation timed out",
+      "task": "HTTP 503: {\"error\":{\"message\":\"content safety screening is temporarily unavailable\"}}",
       "last_status": "failed",
-      "last_reason": "no input for 120s or stream error after 0 chunks (0 reasoning, 120s): TimeoutError: The read operation timed out",
-      "last_active": "2026-12-22"
+      "last_reason": "HTTP 503: {\"error\":{\"message\":\"content safety screening is temporarily unavailable\"}}",
+      "last_active": "2026-12-23"
     },
     {
       "id": "painter",
@@ -75,9 +75,9 @@
         "z": 1.432
       },
       "status": "idle",
-      "task": "פוסטר assets/warzone-skies-he.jpg",
+      "task": "פוסטר assets/warzone-live-map.jpg",
       "last_status": "ok",
-      "last_reason": "פוסטר assets/warzone-skies-he.jpg",
+      "last_reason": "פוסטר assets/warzone-live-map.jpg",
       "last_active": "2026-12-23"
     },
     {
@@ -107,9 +107,9 @@
         "z": -2.073
       },
       "status": "idle",
-      "task": "מפרט: מפת הלחימה – שמיים",
-      "last_status": "ok",
-      "last_reason": "מפרט: מפת הלחימה – שמיים",
+      "task": "חידוש מהדוח — מפרט קיים (מפת הלחימה – שמיים), הפקיד לא רץ שוב",
+      "last_status": "skipped",
+      "last_reason": "חידוש מהדוח — מפרט קיים (מפת הלחימה – שמיים), הפקיד לא רץ שוב",
       "last_active": "2026-12-23"
     }
   ]

@@ -4,28 +4,38 @@
   "agents": [
     {
       "name": "פקיד",
-      "status": "ok",
-      "reason": "מפרט: מפת הלחימה – שמיים"
+      "status": "skipped",
+      "reason": "חידוש מהדוח — מפרט קיים (מפת הלחימה – שמיים), הפקיד לא רץ שוב"
     },
     {
       "name": "סגן",
-      "status": "ok",
-      "reason": "חוות דעת (מייעץ בלבד): בעד ביטחון 92% — המפרט ברור, מעשי ונבנה על גבי אפליקציה קיימת ללא בנייה מחדש. הארכיטקטורה בטוחה (הדפדפן קורא רק קובץ  | פיתוח צד שרת (GitHub Actions + עיבוד ודיפדוק מקורות): complex. פיתוח צד לקוח (מס. ראש העיר מחליט, הבנייה ממשיכה בכל מקרה."
+      "status": "skipped",
+      "reason": "וטו הסגן (אישור True, ביטחון 92%) נעקף בהוראת ראש העיר — הסגן לא רץ שוב, הבנייה ממשיכה"
     },
     {
       "name": "מהנדס",
+      "status": "ok",
+      "reason": "מהנדס Inkling 2 Small בנה את מפת הלחימה – שמיים בקריאה ישירה ב־16224 שניות (life-check: Kimi K3.1 Pro ✗, GLM-5.3 Flash ✗, Step 5 Preview ✗, MiniMax M3.1 Flash ✗, Inkling 2 Small ✓)"
+    },
+    {
+      "name": "אדריכל",
+      "status": "ok",
+      "reason": "airport #bcd4e6 — שדה התעופה הוא הבניין המתאים ביותר למפת כלי טיס: הוא נותן הקשר מיידי בלי להעמיס, ומתחבר לנושא המעקב והנתונים בזמן אמת. צ"
+    },
+    {
+      "name": "מבקר",
       "status": "failed",
-      "reason": "מהנדס Inkling 2 Small (ישיר): HTTP 529: {\"message\":\"Service temporarily overloaded\",\"type\":\"Overloaded\",\"code\":529}"
+      "reason": "HTTP 503: {\"error\":{\"message\":\"content safety screening is temporarily unavailable\"}}"
     },
     {
       "name": "סגן",
       "status": "ok",
-      "reason": "חוות דעת סופית (מייעץ בלבד): בעד ביטחון 94% — המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חי. הבניין עולה בכל מקרה."
+      "reason": "חוות דעת סופית (מייעץ בלבד): נגד ביטחון 75% — לא ניתן לאשר את הבנייה מכיוון שהמבקר לא סיים את הבדיקה (שגיאת 503) ומכיוון שהוטל וטו על הסגן בהוראת . הבניין עולה בכל מקרה."
     },
     {
       "name": "צייר",
       "status": "ok",
-      "reason": "פוסטר assets/warzone-skies-he.jpg"
+      "reason": "פוסטר assets/warzone-live-map.jpg"
     },
     {
       "name": "עיתונאי",
@@ -33,7 +43,7 @@
       "reason": "ידיעה פורסמה"
     }
   ],
-  "headline": "❌ הבנייה נכשלה.",
+  "headline": "🏛️ ההחלטה בוצעה: **מפת הלחימה – שמיים** עלתה לעיר.\nעיר: https://ohad-apps.github.io/ai-city/ · אפליקציה: https://ohad-apps.github.io/ai-city/apps/warzone-live-map/index.html",
   "deputy": {
     "approve": true,
     "confidence": 0.92,
@@ -41,12 +51,13 @@
     "reason_he": "המפרט ברור, מעשי ונבנה על גבי אפליקציה קיימת ללא בנייה מחדש. הארכיטקטורה בטוחה (הדפדפן קורא רק קובץ JSON מקומי, הסנכרון מתבצע בשרת), כולל טיפול בכישלונות מקורות, ייחוס כנה וממשק מותאם לאייפון בעברית. הסיכון הטכני נמוך והתועלת לציבור ברורה.",
     "advisory_only": true,
     "final": {
-      "approve": true,
-      "confidence": 0.94,
-      "allocation": "חלוקת עבודה: פקיד 20% (simple), סגן 40% (medium), מהנדס 40% (complex)",
-      "reason_he": "המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חיצוני זמני בספק (HTTP 529), לא ליקוי ארכיטקטוני.",
+      "approve": false,
+      "confidence": 0.75,
+      "allocation": "חלוקת עבודה: פקיד וסגן דולגו, מהנדס בנה לבד באישור ישיר של ראש העיר, אדריכל אושר, מבקר נכשל (503). מורכבות: medium",
+      "reason_he": "לא ניתן לאשר את הבנייה מכיוון שהמבקר לא סיים את הבדיקה (שגיאת 503) ומכיוון שהוטל וטו על הסגן בהוראת ראש העיר, לפיכך חסרה חוות דעת מקצועית מלאה לפני אישור סופי.",
       "advisory_only": true
-    }
+    },
+    "overridden_by_mayor": true
   },
   "spec": {
     "slug": "warzone-live-map",
@@ -55,7 +66,10 @@
     "building": "airport"
   },
   "critic_score": null,
-  "plot": null,
+  "plot": [
+    -3,
+    1
+  ],
   "engineer_model": "thinkingmachines/inkling-2-small",
   "engineer_model_name": "Inkling 2 Small",
   "engineer_pings": [
@@ -87,7 +101,7 @@
       "model": "thinkingmachines/inkling-2-small",
       "name": "Inkling 2 Small",
       "alive": true,
-      "first_token_s": 18.4
+      "first_token_s": 0.5
     }
   ]
 }

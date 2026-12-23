@@ -28,15 +28,15 @@
     },
     {
       "slug": "warzone-live-map",
-      "name": "וורזון - מפת מלחמה חיה",
-      "x": 0,
-      "z": -3,
+      "name": "מפת הלחימה – שמיים",
+      "x": -3,
+      "z": 1,
       "template": "airport",
-      "color": "#A8C6DF",
+      "color": "#bcd4e6",
       "app": "apps/warzone-live-map/index.html",
-      "date": "2026-12-22",
-      "decision": "Warzone — מפת מלחמה חיה",
-      "built_by": "מהנדס העיר (GLM-5.3 Flash)"
+      "date": "2026-12-23",
+      "decision": "Warzone — OpenSky source, attribution fix, transponder filter",
+      "built_by": "מהנדס העיר (Inkling 2 Small)"
     }
   ],
   "name": "עיר הסוכנים"

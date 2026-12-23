@@ -1,18 +1,18 @@
 [
   {
+    "slug": "warzone-live-map",
+    "name": "מפת הלחימה – שמיים",
+    "app": "apps/warzone-live-map/index.html",
+    "date": "2026-12-23",
+    "built_by": "מהנדס העיר (Inkling 2 Small)",
+    "poster": "assets/warzone-live-map.jpg"
+  },
+  {
     "slug": "weather-station-israel",
     "name": "מזג האוויר בישראל",
     "app": "apps/weather-station-israel/index.html",
     "date": "2026-12-22",
     "built_by": "מהנדס העיר (GLM-5.3 Flash)",
     "poster": "assets/weather-station-israel.jpg"
-  },
-  {
-    "slug": "warzone-live-map",
-    "name": "וורזון - מפת מלחמה חיה",
-    "app": "apps/warzone-live-map/index.html",
-    "date": "2026-12-22",
-    "built_by": "מהנדס העיר (GLM-5.3 Flash)",
-    "poster": "assets/warzone-live-map.jpg"
   }
 ]
