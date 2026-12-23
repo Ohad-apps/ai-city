@@ -11,32 +11,32 @@
         "z": -2.071
       },
       "status": "idle",
-      "task": "חוות דעת סופית (מייעץ בלבד): נגד ביטחון 95% — אפליקציית מפת מלחמה בזמן אמת עם מטוסים צבאיים מסכנת ביטחון ציבורי ופרטיות, ועלולה לשמש למטרות עוינות. הבניין עולה בכל מקרה.",
+      "task": "חוות דעת סופית (מייעץ בלבד): בעד ביטחון 94% — המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חי. הבניין עולה בכל מקרה.",
       "last_status": "ok",
-      "last_reason": "חוות דעת סופית (מייעץ בלבד): נגד ביטחון 95% — אפליקציית מפת מלחמה בזמן אמת עם מטוסים צבאיים מסכנת ביטחון ציבורי ופרטיות, ועלולה לשמש למטרות עוינות. הבניין עולה בכל מקרה.",
-      "last_active": "2026-12-22"
+      "last_reason": "חוות דעת סופית (מייעץ בלבד): בעד ביטחון 94% — המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חי. הבניין עולה בכל מקרה.",
+      "last_active": "2026-12-23"
     },
     {
       "id": "engineer",
       "name": "מהנדס העיר",
       "role": "מהנדס העיר",
-      "model": "GLM-5.3 Flash",
+      "model": "Inkling 2 Small",
       "color": "#f2784b",
       "house": {
         "x": 2.243,
         "z": -0.509
       },
-      "status": "idle",
-      "task": "מהנדס GLM-5.3 Flash בנה את וורזון - מפת מלחמה חיה בקריאה ישירה ב־799 שניות (life-check: Kimi K3.1 Pro ✗, GLM-5.3 Flash ✓)",
-      "last_status": "ok",
-      "last_reason": "מהנדס GLM-5.3 Flash בנה את וורזון - מפת מלחמה חיה בקריאה ישירה ב־799 שניות (life-check: Kimi K3.1 Pro ✗, GLM-5.3 Flash ✓)",
-      "last_active": "2026-12-22"
+      "status": "failed",
+      "task": "מהנדס Inkling 2 Small (ישיר): HTTP 529: {\"message\":\"Service temporarily overloaded\",\"type\":\"Overloaded\",\"code\":529}",
+      "last_status": "failed",
+      "last_reason": "מהנדס Inkling 2 Small (ישיר): HTTP 529: {\"message\":\"Service temporarily overloaded\",\"type\":\"Overloaded\",\"code\":529}",
+      "last_active": "2026-12-23"
     },
     {
       "id": "architect",
       "name": "אדריכל",
       "role": "אדריכל",
-      "model": "GLM-5.3 Flash",
+      "model": "Inkling 2 Small",
       "color": "#7fb6d9",
       "house": {
         "x": 1.796,
@@ -52,7 +52,7 @@
       "id": "critic",
       "name": "מבקר העיר",
       "role": "מבקר העיר",
-      "model": "GLM-5.3 Flash",
+      "model": "Inkling 2 Small",
       "color": "#b39ddb",
       "house": {
         "x": -0.003,
@@ -75,10 +75,10 @@
         "z": 1.432
       },
       "status": "idle",
-      "task": "פוסטר assets/warzone-live-map.jpg",
+      "task": "פוסטר assets/warzone-skies-he.jpg",
       "last_status": "ok",
-      "last_reason": "פוסטר assets/warzone-live-map.jpg",
-      "last_active": "2026-12-22"
+      "last_reason": "פוסטר assets/warzone-skies-he.jpg",
+      "last_active": "2026-12-23"
     },
     {
       "id": "journalist",
@@ -94,7 +94,7 @@
       "task": "ידיעה פורסמה",
       "last_status": "ok",
       "last_reason": "ידיעה פורסמה",
-      "last_active": "2026-12-22"
+      "last_active": "2026-12-23"
     },
     {
       "id": "clerk",
@@ -107,10 +107,10 @@
         "z": -2.073
       },
       "status": "idle",
-      "task": "חידוש מהדוח — מפרט קיים (וורזון - מפת מלחמה חיה), הפקיד לא רץ שוב",
-      "last_status": "skipped",
-      "last_reason": "חידוש מהדוח — מפרט קיים (וורזון - מפת מלחמה חיה), הפקיד לא רץ שוב",
-      "last_active": "2026-12-22"
+      "task": "מפרט: מפת הלחימה – שמיים",
+      "last_status": "ok",
+      "last_reason": "מפרט: מפת הלחימה – שמיים",
+      "last_active": "2026-12-23"
     }
   ]
 }

@@ -1,0 +1,93 @@
+{
+  "issue": "16",
+  "date": "2026-12-23",
+  "agents": [
+    {
+      "name": "פקיד",
+      "status": "ok",
+      "reason": "מפרט: מפת הלחימה – שמיים"
+    },
+    {
+      "name": "סגן",
+      "status": "ok",
+      "reason": "חוות דעת (מייעץ בלבד): בעד ביטחון 92% — המפרט ברור, מעשי ונבנה על גבי אפליקציה קיימת ללא בנייה מחדש. הארכיטקטורה בטוחה (הדפדפן קורא רק קובץ  | פיתוח צד שרת (GitHub Actions + עיבוד ודיפדוק מקורות): complex. פיתוח צד לקוח (מס. ראש העיר מחליט, הבנייה ממשיכה בכל מקרה."
+    },
+    {
+      "name": "מהנדס",
+      "status": "failed",
+      "reason": "מהנדס Inkling 2 Small (ישיר): HTTP 529: {\"message\":\"Service temporarily overloaded\",\"type\":\"Overloaded\",\"code\":529}"
+    },
+    {
+      "name": "סגן",
+      "status": "ok",
+      "reason": "חוות דעת סופית (מייעץ בלבד): בעד ביטחון 94% — המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חי. הבניין עולה בכל מקרה."
+    },
+    {
+      "name": "צייר",
+      "status": "ok",
+      "reason": "פוסטר assets/warzone-skies-he.jpg"
+    },
+    {
+      "name": "עיתונאי",
+      "status": "ok",
+      "reason": "ידיעה פורסמה"
+    }
+  ],
+  "headline": "❌ הבנייה נכשלה.",
+  "deputy": {
+    "approve": true,
+    "confidence": 0.92,
+    "allocation": "פיתוח צד שרת (GitHub Actions + עיבוד ודיפדוק מקורות): complex. פיתוח צד לקוח (מסנן משדרים, ייחוס דינמי, פרטי כלי טיס, ממשק מגע חד-ידני בעברית RTL): medium.“हיקף העבודה הכולל: medium-to-complex.",
+    "reason_he": "המפרט ברור, מעשי ונבנה על גבי אפליקציה קיימת ללא בנייה מחדש. הארכיטקטורה בטוחה (הדפדפן קורא רק קובץ JSON מקומי, הסנכרון מתבצע בשרת), כולל טיפול בכישלונות מקורות, ייחוס כנה וממשק מותאם לאייפון בעברית. הסיכון הטכני נמוך והתועלת לציבור ברורה.",
+    "advisory_only": true,
+    "final": {
+      "approve": true,
+      "confidence": 0.94,
+      "allocation": "חלוקת עבודה: פקיד 20% (simple), סגן 40% (medium), מהנדס 40% (complex)",
+      "reason_he": "המפרט ברור ומיושם על תשתית קיימת ללא בנייה מחדש, רמת הביטחון גבוהה (92%) והכישלון הנוכחי הוא עומס חיצוני זמני בספק (HTTP 529), לא ליקוי ארכיטקטוני.",
+      "advisory_only": true
+    }
+  },
+  "spec": {
+    "slug": "warzone-skies-he",
+    "name_he": "מפת הלחימה – שמיים",
+    "spec": "אפליקציית ווב סטטית one-page בעברית, RTL, מותאמת לאייפון (iPhone-first), עם מפה חיה לכלי טיס צבאיים באזור המלחמה. האפליקציה קוראת רק מקובץ data.json מקומי (ללא קריאה ישירה לדפדפן ל-API חיצוני) ומציגה כלי טיס ממקורות מוזגים (adsb.fi, adsb.lol ו-OpenSky Network באמצעות סנכרון שרת ב-GitHub Actions), עם סינון לפי מקור שידור (כל הכלים / משדר פעיל / משדר כבוי אך נקלט באופן פרטי), סינון דואג לסיווג כנה (ADS-B מול MLAT מול לא ידוע), הצגת מצב מקור וזמן עדכון אחרון, ייחוס מקורות דינמי (לא טקסט מקודד קבוע), פרטי כלי טיס כולל סיווג משדר, מעקב אחר כלי טיס, שביל תנועה וחיפוש, בממשק מגע חד-ידני.",
+    "building": "airport"
+  },
+  "critic_score": null,
+  "plot": null,
+  "engineer_model": "thinkingmachines/inkling-2-small",
+  "engineer_model_name": "Inkling 2 Small",
+  "engineer_pings": [
+    {
+      "model": "moonshotai/kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "z-ai/glm-5.3-flash",
+      "name": "GLM-5.3 Flash",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "stepfun-ai/step-5-preview",
+      "name": "Step 5 Preview",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "name": "MiniMax M3.1 Flash",
+      "alive": false,
+      "error": "no input for 60s or stream error after 0 chunks (0 reasoning, 60s): TimeoutError: The read operation timed out"
+    },
+    {
+      "model": "thinkingmachines/inkling-2-small",
+      "name": "Inkling 2 Small",
+      "alive": true,
+      "first_token_s": 18.4
+    }
+  ]
+}
