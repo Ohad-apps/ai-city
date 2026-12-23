@@ -297,62 +297,6 @@ async function fetchPlanes(){
   }
   busy=false;
 }
-$('mapRetry').hidden=!retry;
-  m.querySelector('.spin').style.display=retry?'none':'';
-}
-function hideMapMsg(){ $('mapMsg').hidden=true; }
-function toast(t){
-  const el=$('toast'); el.textContent=t; el.classList.add('show');
-  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),2600);
-}
-function setStatus(ok,n,err){
-  $('sDot').className='s-dot '+(ok?'ok':'err');
-  $('sMain').textContent=ok?'מקור חי — פעיל':'שגיאת רשת';
-  $('sSub').textContent=ok?(n+' מטוסים באוויר בתצוגה'):(('' )+(err||'מנסה שוב בעוד רגע'));
-  $('stAir').textContent=n;
-}
-
-/* ---------- clock ---------- */
-const tick=()=>{ $('clock').textContent=new Date().toISOString().slice(11,19)+'Z'; };
-tick(); setInterval(tick,1000);
-
-/* ---------- data fetch (OpenSky) ---------- */
-async function fetchPlanes(){
-  if(busy||document.hidden) return;
-  busy=true;
-  const b=map.getBounds().pad(0.15);
-  const url='https://opensky-network.org/api/states/all?lamin='+b.getSouth().toFixed(3)+
-    '&lomin='+b.getWest().toFixed(3)+'&lamax='+b.getNorth().toFixed(3)+'&lomax='+b.getEast().toFixed(3);
-  try{
-    const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),15000);
-    const r=await fetch(url,{signal:ctl.signal});
-    clearTimeout(t);
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const j=await r.json(), now=Date.now();
-    if(j&&j.states){
-      for(const s of j.states){
-        if(s[5]==null||s[6]==null) continue;
-        planes.set(s[0].toLowerCase(),{
-          hex:s[0].toLowerCase(),
-          cs:(s[1]||'').trim()||'—',
-          ctry:s[2]||'—',
-          lon:s[5], lat:s[6],
-          alt:(s[7]!=null?s[7]:(s[13]||0)),
-          gnd:!!s[8],
-          vel:s[9]||0, trk:s[10]||0,
-          ts:now
-        });
-      }
-    }
-    hideMapMsg();
-    setStatus(true,planes.size);
-    $('stUpd').textContent=new Date().toLocaleTimeString('he-IL');
-  }catch(e){
-    setStatus(false,planes.size,e.message||'');
-    showMapMsg('אין תקשורת עם מקור הנתונים',true);
-  }
-  busy=false;
-}
 $('mapRetry').addEventListener('click',()=>{ showMapMsg('טוען נתונים…',false); fetchPlanes(); });
 
 /* cleanup stale aircraft */
