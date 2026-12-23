@@ -235,9 +235,9 @@ if(typeof L==='undefined'){
   return;
 }
 const map=L.map('map',{zoomControl:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13})
-  .setView([32.2,34.9],7);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
-  attribution:'© OpenStreetMap © CARTO',subdomains:'abcd',maxZoom:19
+  .setView([38,-30],3);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'© OpenStreetMap contributors',maxZoom:19
 }).addTo(map);
 L.control.scale({imperial:false,metric:true}).addTo(map);
 
@@ -246,6 +246,58 @@ function showMapMsg(text,retry){
   const m=$('mapMsg'); m.hidden=false;
   $('mapMsgText').textContent=text;
   $('mapRetry').hidden=!retry;
+  m.querySelector('.spin').style.display=retry?'none':'';
+}
+function hideMapMsg(){ $('mapMsg').hidden=true; }
+function toast(t){
+  const el=$('toast'); el.textContent=t; el.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),2600);
+}
+function setStatus(ok,n,err){
+  $('sDot').className='s-dot '+(ok?'ok':'err');
+  $('sMain').textContent=ok?'מקור חי — פעיל':'שגיאת רשת';
+  $('sSub').textContent=ok?(n+' מטוסים באוויר בתצוגה'):(('' )+(err||'מנסה שוב בעוד רגע'));
+  $('stAir').textContent=n;
+}
+
+/* ---------- clock ---------- */
+const tick=()=>{ $('clock').textContent=new Date().toISOString().slice(11,19)+'Z'; };
+tick(); setInterval(tick,1000);
+
+/* ---------- data fetch (local pipeline data.json) ---------- */
+async function fetchPlanes(){
+  if(busy) return;
+  busy=true;
+  try{
+    const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),15000);
+    const r=await fetch('data.json?t='+Date.now(),{signal:ctl.signal,cache:'no-store'});
+    clearTimeout(t);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const j=await r.json(), now=Date.now();
+    planes.clear();
+    for(const a of (j.aircraft||[])){
+      if(a.lat==null||a.lon==null) continue;
+      planes.set(String(a.hex).toLowerCase(),{
+        hex:String(a.hex).toLowerCase(),
+        cs:(a.flight||'').trim()||a.registration||'—',
+        ctry:a.country||a.type||'—',
+        lon:a.lon, lat:a.lat,
+        alt:(a.altitude!=null?a.altitude*0.3048:0),
+        gnd:false,
+        vel:(a.speed||0)*0.514444, trk:a.heading||0,
+        ts:now
+      });
+    }
+    hideMapMsg();
+    setStatus(true,planes.size);
+    $('stUpd').textContent=j.updated_at?new Date(j.updated_at).toLocaleTimeString('he-IL'):new Date().toLocaleTimeString('he-IL');
+  }catch(e){
+    setStatus(false,planes.size,e.message||'');
+    showMapMsg('אין תקשורת עם מקור הנתונים',true);
+  }
+  busy=false;
+}
+$('mapRetry').hidden=!retry;
   m.querySelector('.spin').style.display=retry?'none':'';
 }
 function hideMapMsg(){ $('mapMsg').hidden=true; }
@@ -473,7 +525,7 @@ map.on('moveend zoomend',()=>{
 /* ---------- boot ---------- */
 showMapMsg('טוען נתוני תעופה…',false);
 fetchPlanes();
-setInterval(fetchPlanes,25000);
+setInterval(fetchPlanes,60000);
 })();
 </script>
 </body>
