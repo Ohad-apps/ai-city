@@ -28,6 +28,14 @@ BODY = os.environ.get("ISSUE_BODY", "")
 MAYOR_OVERRIDE = (os.environ.get("MAYOR_OVERRIDE") == "1"
                   or "[mayor-override]" in TITLE or "[mayor-override]" in BODY)
 RESUME = os.environ.get("RESUME") == "1"  # resume from engineer, no clerk/deputy rerun
+
+def pinned_slug():
+    """If the mayor decision names an existing app (apps/<slug>/...), the
+    upgrade must land in place on that slug, never as a new app."""
+    m = re.search(r"apps/([a-z0-9-]+)/", TITLE + "\n" + BODY)
+    if m and os.path.isfile(f"apps/{m.group(1)}/index.html"):
+        return m.group(1)
+    return None
 GLM = "z-ai/glm-5.3-flash"
 # Engineer fallback chain (mayor order 2026-12-22): life-check ping in
 # order, first model that answers becomes engineer+architect+critic.
@@ -244,6 +252,10 @@ def stage_clerk(S):
             slug = re.sub(r"[^a-z0-9]+", "-", TITLE.lower()).strip("-")[:40] or f"app-{ISSUE}"
             spec = {"slug": slug, "name_he": TITLE.replace("[city]", "").strip(),
                     "spec": f"{TITLE}\n{BODY}".strip(), "building": "generic"}
+        pin = pinned_slug()
+        if pin:
+            spec["slug"] = pin
+            print(f"[clerk] slug pinned to existing app: {pin} (upgrade in place)", flush=True)
         S["spec"] = spec
         S["slug"] = re.sub(r"[^a-z0-9-]", "", spec["slug"].lower())[:40]
         report("פקיד", "skipped", f"חידוש מהדוח — מפרט קיים ({spec['name_he']}), הפקיד לא רץ שוב")
@@ -265,6 +277,10 @@ def stage_clerk(S):
         spec = {"slug": slug, "name_he": TITLE.replace("[city]", "").strip(),
                 "spec": decision_text, "building": "generic"}
         report("פקיד", "skipped", "נבנה מפרט גולמי מההחלטה")
+    pin = pinned_slug()
+    if pin:
+        spec["slug"] = pin
+        print(f"[clerk] slug pinned to existing app: {pin} (upgrade in place)", flush=True)
     S["spec"] = spec
     S["slug"] = re.sub(r"[^a-z0-9-]", "", spec["slug"].lower())[:40]
 
@@ -350,7 +366,16 @@ def direct_html_call(model, name, prompt, label):
             raise
 
 def engineer_prompt(spec, slug):
-    return f"""You are the city engineer of AI City. Build ONE static web app and return it directly.
+    existing = ""
+    path = f"apps/{slug}/index.html"
+    if os.path.isfile(path):
+        html = open(path).read()
+        existing = (f"\nUPGRADE IN PLACE: apps/{slug}/index.html already exists. "
+                    "Edit THIS app: keep its working structure, design and data wiring, "
+                    "apply only the requested changes, return the complete updated document. "
+                    "Do not start from scratch and do not create a different app.\n"
+                    f"Existing {path}:\n{html}\n")
+    return f"""You are the city engineer of AI City. Build ONE static web app and return it directly.{existing}
 App name (Hebrew): {spec['name_he']}
 Spec: {spec['spec']}
 Mayor decision: {TITLE}
